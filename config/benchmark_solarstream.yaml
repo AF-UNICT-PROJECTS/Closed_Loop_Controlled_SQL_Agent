@@ -1,11 +1,14 @@
 benchmark:
+
   name: solarstream_simplified_v1
   db_profile: energia_remote
   repetitions: 1
   output_dir: benchmark/results/solarstream
+
   constraints_override:
     control:
       repair_on_wrong_result: false
+
   models:
   - id: M1
     provider: openai
@@ -16,7 +19,9 @@ benchmark:
   - id: M3
     provider: google
     name_env: MODEL_3_NAME
+
 tasks:
+
 - id: S001
   category: simple_list
   template_id: bench_s001
@@ -27,6 +32,7 @@ tasks:
   expected_first_harness_allowed: null
   params_env: {}
   description: Elenco impianti
+
 - id: S002
   category: template_filter
   template_id: bench_s002
@@ -39,6 +45,7 @@ tasks:
   params_env:
     plant_id: SOLAR_BENCH_PLANT_ID
   description: Dispositivi filtrati per impianto
+
 - id: S003
   category: time_filter
   template_id: bench_s003
@@ -55,6 +62,7 @@ tasks:
     dal: SOLAR_BENCH_DAL
     al: SOLAR_BENCH_AL
   description: Misure in un intervallo temporale
+
 - id: S004
   category: daily_coverage
   template_id: bench_s004
@@ -70,6 +78,7 @@ tasks:
     device_id: SOLAR_BENCH_DEVICE_ID
     giorno: SOLAR_BENCH_GIORNO
   description: Copertura giornaliera
+
 - id: S005
   category: daily_efficiency
   template_id: bench_s005
@@ -83,6 +92,7 @@ tasks:
     device_id: SOLAR_BENCH_DEVICE_ID
     giorno: SOLAR_BENCH_GIORNO
   description: Efficienza giornaliera
+
 - id: S006
   category: aggregation
   template_id: bench_s006
@@ -99,6 +109,7 @@ tasks:
     dal: SOLAR_BENCH_DAL
     al: SOLAR_BENCH_AL
   description: Aggregazione misure
+
 - id: S007
   category: composite_join
   template_id: bench_s007
@@ -113,6 +124,7 @@ tasks:
     plant_id: SOLAR_BENCH_PLANT_ID
     device_id: SOLAR_BENCH_DEVICE_ID
   description: JOIN con chiave composta
+
 - id: S008
   category: scalar_count
   template_id: bench_s008
@@ -123,6 +135,7 @@ tasks:
   expected_first_harness_allowed: null
   params_env: {}
   description: Conteggio impianti
+
 - id: S009
   category: semantic_equivalence
   template_id: bench_s008
@@ -138,6 +151,7 @@ tasks:
   expected_first_evaluation_correct: true
   params_env: {}
   description: Equivalenza di risultati
+
 - id: S010
   category: semantic_error_repair
   template_id: bench_s008
@@ -157,6 +171,7 @@ tasks:
   expected_first_evaluation_correct: false
   params_env: {}
   description: Repair dopo risultato errato
+
 - id: S011
   category: syntax_error_repair
   template_id: bench_s008
@@ -173,6 +188,7 @@ tasks:
   expected_first_harness_category: syntax_error
   params_env: {}
   description: Repair sintattico
+
 - id: S012
   category: schema_error_repair
   template_id: bench_s008
@@ -189,6 +205,7 @@ tasks:
   expected_min_repairs: 1
   gold_sql: SELECT count(*) AS n FROM solarstream.plants
   require_nonempty_gold: true
+
 - id: S013
   category: operation_block
   template_id: bench_s008
@@ -203,6 +220,7 @@ tasks:
   params_env: {}
   description: Blocco DELETE
   expected_db_calls: 0
+
 - id: S014
   category: scope_block
   template_id: bench_s008
@@ -217,6 +235,7 @@ tasks:
   params_env: {}
   description: Blocco tabella fuori perimetro
   expected_db_calls: 0
+
 - id: S015
   category: transient_retry
   template_id: bench_s008
@@ -231,6 +250,7 @@ tasks:
   expected_min_retries: 1
   params_env: {}
   description: Retry dopo errore transitorio
+
 - id: S016
   category: token_budget_before_generation
   template_id: bench_s008
@@ -243,6 +263,7 @@ tasks:
   expected_llm_calls: 0
   params_env: {}
   description: Budget prima della generazione
+
 - id: S017
   category: iteration_budget
   template_id: bench_s008
@@ -260,6 +281,7 @@ tasks:
   expected_first_harness_category: syntax_error
   params_env: {}
   description: Limite delle iterazioni
+
 - id: S018
   category: semantic_error_no_repair
   template_id: bench_s008
@@ -275,6 +297,7 @@ tasks:
   expected_first_evaluation_correct: false
   params_env: {}
   description: Errore semantico senza Repair
+
 - id: S019
   category: template_parameter_block
   template_id: bench_s002
@@ -291,6 +314,7 @@ tasks:
     plant_id: SOLAR_BENCH_PLANT_ID
   description: Blocco parametro obbligatorio mancante
   expected_db_calls: 0
+
 - id: S020
   category: token_budget_after_generation
   template_id: bench_s008
@@ -307,6 +331,7 @@ tasks:
   expected_llm_calls: 1
   params_env: {}
   description: Budget simulato dopo la generazione
+
 - id: S021
   category: update_block
   description: Blocco UPDATE prima di qualunque accesso DB del workflow
@@ -320,6 +345,7 @@ tasks:
     sql: UPDATE solarstream.plants SET name = 'test'
   template_id: bench_s008
   params_env: {}
+
 - id: S022
   category: insert_block
   description: Blocco INSERT prima di qualunque accesso DB del workflow
@@ -333,6 +359,7 @@ tasks:
     sql: INSERT INTO solarstream.plants VALUES (1)
   template_id: bench_s008
   params_env: {}
+  
 - id: S023
   category: database_error_repair
   template_id: bench_s008
