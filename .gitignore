@@ -7,3 +7,12 @@ __pycache__/
 .pytest_cache/
 logs/
 benchmark/results/
+
+
+altro/
+tests/
+db/temp_dati/
+db/Solarstream_ER_Completo.pdf
+db/struttura db solarstream.txt
+
+requirements-notebook.txt
