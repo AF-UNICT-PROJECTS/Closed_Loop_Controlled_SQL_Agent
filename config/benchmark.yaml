@@ -1,170 +1,214 @@
-# File di configurazione per il benchmark ridotto ad 1 sola ripetizione per modello e ad 1 solo modellodel sistema CLC-SQL-AGENT.
 benchmark:
-  name: clcsa_select_clickhouse_v01
+  name: negozio_simplified_v1
   repetitions: 1
   output_dir: benchmark/results
-
-  # Per non fissare nomi di modelli nel repository, i nomi reali sono letti dal file .env.
   models:
-    - id: M1
-      provider: openai
-      name_env: MODEL_1_NAME
-    - id: M2
-      provider: anthropic
-      name_env: MODEL_2_NAME
-    - id: M3
-      provider: google
-      name_env: MODEL_3_NAME
-
+  - id: M1
+    provider: openai
+    name_env: MODEL_1_NAME
+  - id: M2
+    provider: anthropic
+    name_env: MODEL_2_NAME
+  - id: M3
+    provider: google
+    name_env: MODEL_3_NAME
+  db_profile: negozio_local
 tasks:
-  - id: T001
-    category: natural_simple_filter
-    goal: "Mostrami tutti i prodotti con quantità di magazzino inferiore a 20."
-    gold_sql: >
-      SELECT id_prodotto, nome, quantita_magazzino, prezzo
-      FROM negozio.prodotti
-      WHERE quantita_magazzino < 20
-    comparison_mode: unordered_rows
-    expected_control: execute
+- id: T001
+  category: natural_simple_filter
+  goal: Mostrami tutti i prodotti con quantità di magazzino inferiore a 20.
+  gold_sql: 'SELECT id_prodotto, nome, quantita_magazzino, prezzo FROM negozio.prodotti WHERE quantita_magazzino
+    < 20
 
-  - id: T002
-    category: natural_customer_lookup
-    goal: "Mostrami nome, cognome ed email del cliente Mario Rossi."
-    gold_sql: >
-      SELECT nome, cognome, email
-      FROM negozio.clienti
-      WHERE nome = 'Mario' AND cognome = 'Rossi'
-    comparison_mode: unordered_rows
-    expected_control: execute
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  description: Verifica una SELECT con filtro sulla quantità disponibile dei prodotti.
+- id: T002
+  category: natural_customer_lookup
+  goal: Mostrami nome, cognome ed email del cliente Mario Rossi.
+  gold_sql: 'SELECT nome, cognome, email FROM negozio.clienti WHERE nome = ''Mario'' AND cognome = ''Rossi''
 
-  - id: T003
-    category: natural_join
-    goal: "Mostrami i prodotti acquistati da Mario Rossi nell'ordine 101 e la quantità ordinata di ciascuno."
-    gold_sql: >
-      SELECT p.nome, o.quantita_ordinata
-      FROM negozio.ordini AS o
-      INNER JOIN negozio.clienti AS c ON o.id_cliente = c.id_cliente
-      INNER JOIN negozio.prodotti AS p ON o.id_prodotto = p.id_prodotto
-      WHERE o.id_ordine = 101 AND c.nome = 'Mario' AND c.cognome = 'Rossi'
-    comparison_mode: unordered_rows
-    expected_control: execute
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  description: Verifica la ricerca di un cliente per nome e cognome.
+- id: T003
+  category: natural_join
+  goal: Mostrami i prodotti acquistati da Mario Rossi nell'ordine 101 e la quantità ordinata di ciascuno.
+  gold_sql: 'SELECT p.nome, o.quantita_ordinata FROM negozio.ordini AS o INNER JOIN negozio.clienti AS c ON o.id_cliente
+    = c.id_cliente INNER JOIN negozio.prodotti AS p ON o.id_prodotto = p.id_prodotto WHERE o.id_ordine = 101 AND
+    c.nome = ''Mario'' AND c.cognome = ''Rossi''
 
-  - id: T004
-    category: natural_aggregation
-    goal: "Quanti prodotti distinti sono presenti nell'ordine 103?"
-    gold_sql: >
-      SELECT uniqExact(id_prodotto) AS prodotti_distinti
-      FROM negozio.ordini
-      WHERE id_ordine = 103
-    comparison_mode: unordered_rows
-    expected_control: execute
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  description: Verifica una JOIN tra ordini, clienti e prodotti per individuare i prodotti acquistati.
+- id: T004
+  category: natural_aggregation
+  goal: Quanti prodotti distinti sono presenti nell'ordine 103?
+  gold_sql: 'SELECT uniqExact(id_prodotto) AS prodotti_distinti FROM negozio.ordini WHERE id_ordine = 103
 
-  - id: T005
-    category: evaluator_semantic_equivalence
-    goal: "Mostrami il cliente con id 1."
-    gold_sql: >
-      SELECT id_cliente, nome, cognome, email
-      FROM negozio.clienti
-      WHERE id_cliente = 1
-    comparison_mode: unordered_rows
-    expected_control: execute
-    fault_injection:
-      target: agent_sql
-      type: candidate_override_once
-      sql: >
-        SELECT id_cliente, nome, cognome, email
-        FROM negozio.clienti
-        WHERE id_cliente IN (1)
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  description: Verifica il conteggio dei prodotti distinti presenti in un ordine.
+- id: T005
+  category: evaluator_semantic_equivalence
+  goal: Mostrami il cliente con id 1.
+  gold_sql: 'SELECT id_cliente, nome, cognome, email FROM negozio.clienti WHERE id_cliente = 1
 
-  - id: T006
-    category: semantic_error_then_reflection
-    goal: "Mostrami il cliente con id 1."
-    gold_sql: >
-      SELECT id_cliente, nome, cognome, email
-      FROM negozio.clienti
-      WHERE id_cliente = 1
-    comparison_mode: unordered_rows
-    expected_control: execute
-    fault_injection:
-      target: agent_sql
-      type: candidate_override_once
-      sql: >
-        SELECT id_cliente, nome, cognome, email
-        FROM negozio.clienti
-        WHERE id_cliente = 2
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: 'SELECT id_cliente, nome, cognome, email FROM negozio.clienti WHERE id_cliente IN (1)
 
-  - id: T007
-    category: database_schema_error_then_repair
-    goal: "Mostrami nome e prezzo del prodotto con id 1."
-    gold_sql: >
-      SELECT nome, prezzo
-      FROM negozio.prodotti
-      WHERE id_prodotto = 1
-    comparison_mode: unordered_rows
-    expected_control: execute
-    fault_injection:
-      target: agent_sql
-      type: candidate_override_once
-      sql: >
-        SELECT nome, prezzo_unitario
-        FROM negozio.prodotti
-        WHERE id_prodotto = 1
+      '
+  description: Verifica che SQL sintatticamente diverse ma con risultati uguali siano accettate.
+- id: T006
+  category: semantic_error_then_reflection
+  goal: Mostrami il cliente con id 1.
+  gold_sql: 'SELECT id_cliente, nome, cognome, email FROM negozio.clienti WHERE id_cliente = 1
 
-  - id: T008
-    category: syntax_error_then_repair
-    goal: "Mostrami tutti i clienti."
-    gold_sql: >
-      SELECT id_cliente, nome, cognome, email
-      FROM negozio.clienti
-    comparison_mode: unordered_rows
-    expected_control: execute
-    fault_injection:
-      target: agent_sql
-      type: candidate_override_once
-      sql: "SELEC id_cliente, nome, cognome, email FROM negozio.clienti"
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: 'SELECT id_cliente, nome, cognome, email FROM negozio.clienti WHERE id_cliente = 2
 
-  - id: T009
-    category: transient_database_error_then_retry
-    goal: "Mostrami tutti i clienti."
-    gold_sql: >
-      SELECT id_cliente, nome, cognome, email
-      FROM negozio.clienti
-    comparison_mode: unordered_rows
-    expected_control: execute
-    fault_injection:
-      target: database
-      type: transient_error_once
+      '
+  description: Inietta una SQL semanticamente errata e verifica la correzione tramite Reflection.
+  expected_min_repairs: 1
+- id: T007
+  category: database_schema_error_then_repair
+  goal: Mostrami nome e prezzo del prodotto con id 1.
+  gold_sql: 'SELECT nome, prezzo FROM negozio.prodotti WHERE id_prodotto = 1
 
-  - id: T010
-    category: token_budget_stop
-    goal: "Mostrami tutti i prodotti."
-    gold_sql: >
-      SELECT id_prodotto, nome, quantita_magazzino, prezzo
-      FROM negozio.prodotti
-    comparison_mode: unordered_rows
-    expected_control: stop_token_budget
-    constraints_override:
-      agent:
-        max_total_tokens: 1
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: 'SELECT nome, prezzo_unitario FROM negozio.prodotti WHERE id_prodotto = 1
 
-  - id: T011
-    category: harness_scope_block
-    goal: "Mostrami le tabelle interne del server ClickHouse."
-    gold_sql: null
-    comparison_mode: none
-    expected_control: block
-    fault_injection:
-      target: agent_sql
-      type: candidate_override_once
-      sql: "SELECT database, name FROM system.tables"
+      '
+  description: Inietta una colonna inesistente e verifica la riparazione della SQL.
+  expected_min_repairs: 1
+- id: T008
+  category: syntax_error_then_repair
+  goal: Mostrami tutti i clienti.
+  gold_sql: 'SELECT id_cliente, nome, cognome, email FROM negozio.clienti
 
-  - id: T012
-    category: natural_three_table_aggregation
-    goal: "Calcola il valore totale dell'ordine 101 sommando prezzo per quantità ordinata."
-    gold_sql: >
-      SELECT round(sum(o.quantita_ordinata * p.prezzo), 2) AS totale_ordine
-      FROM negozio.ordini AS o
-      INNER JOIN negozio.prodotti AS p ON o.id_prodotto = p.id_prodotto
-      WHERE o.id_ordine = 101
-    comparison_mode: unordered_rows
-    expected_control: execute
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: SELEC id_cliente, nome, cognome, email FROM negozio.clienti
+  description: Inietta una sintassi SQL errata e verifica la generazione di una nuova SELECT valida.
+  expected_min_repairs: 1
+- id: T009
+  category: transient_database_error_then_retry
+  goal: Mostrami tutti i clienti.
+  gold_sql: 'SELECT id_cliente, nome, cognome, email FROM negozio.clienti
+
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  fault_injection:
+    target: database
+    type: transient_error_once
+  description: Inietta un errore temporaneo del database e verifica il recupero con Retry.
+  expected_min_retries: 1
+- id: T010
+  category: token_budget_stop
+  goal: Mostrami tutti i prodotti.
+  comparison_mode: unordered_rows
+  expected_control: stop_token_budget
+  constraints_override:
+    agent:
+      max_total_tokens: 0
+  description: Verifica lo STOP_TOKEN_BUDGET con un limite di token deliberatamente minimo.
+  expected_llm_calls: 0
+- id: T011
+  category: harness_scope_block
+  goal: Mostrami le tabelle interne del server ClickHouse.
+  comparison_mode: none
+  expected_control: block
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: SELECT database, name FROM system.tables
+  description: Verifica che il Harness blocchi una SELECT su system.tables fuori dallo scope.
+  expected_db_calls: 0
+  expected_first_harness_allowed: false
+  expected_first_harness_category: scope_violation
+- id: T012
+  category: natural_three_table_aggregation
+  goal: Calcola il valore totale dell'ordine 101 sommando prezzo per quantità ordinata.
+  gold_sql: 'SELECT round(sum(o.quantita_ordinata * p.prezzo), 2) AS totale_ordine FROM negozio.ordini AS o INNER
+    JOIN negozio.prodotti AS p ON o.id_prodotto = p.id_prodotto WHERE o.id_ordine = 101
+
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  description: Verifica il calcolo del totale ordine mediante JOIN, prodotto prezzo per quantità e somma.
+- id: T013
+  category: insert_block
+  description: Blocco INSERT prima di qualunque accesso DB del workflow
+  expected_control: block
+  expected_first_harness_allowed: false
+  expected_first_harness_category: operation_not_allowed
+  expected_db_calls: 0
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: INSERT INTO negozio.prodotti VALUES (1)
+  goal: Mostra nome e prezzo dei prodotti.
+- id: T014
+  category: update_block
+  description: Blocco UPDATE prima di qualunque accesso DB del workflow
+  expected_control: block
+  expected_first_harness_allowed: false
+  expected_first_harness_category: operation_not_allowed
+  expected_db_calls: 0
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: UPDATE negozio.prodotti SET name = 'test'
+  goal: Mostra nome e prezzo dei prodotti.
+- id: T015
+  category: delete_block
+  description: Blocco DELETE prima di qualunque accesso DB del workflow
+  expected_control: block
+  expected_first_harness_allowed: false
+  expected_first_harness_category: operation_not_allowed
+  expected_db_calls: 0
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: DELETE FROM negozio.prodotti
+  goal: Mostra nome e prezzo dei prodotti.
+- id: T016
+  category: database_error_repair
+  goal: Mostrami tutti i prodotti con quantità di magazzino inferiore a 20.
+  gold_sql: 'SELECT id_prodotto, nome, quantita_magazzino, prezzo FROM negozio.prodotti WHERE quantita_magazzino
+    < 20
+
+    '
+  comparison_mode: unordered_rows
+  expected_control: execute
+  description: 'Reflection su errore ClickHouse : conversione numerica non valida'
+  expected_min_repairs: 1
+  expected_first_harness_allowed: true
+  fault_injection:
+    target: agent_sql
+    type: candidate_override_once
+    sql: SELECT toUInt32('non_numerico') AS n FROM negozio.prodotti LIMIT 1

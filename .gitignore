@@ -1,20 +1,9 @@
+.env
+.env.*
+!.env.example
 .venv/
 __pycache__/
-**/__pycache__/
 *.pyc
 .pytest_cache/
-.env
-logs/*.jsonl
-benchmark/results/*.jsonl
-benchmark/results/*.csv
-.vscode/.ropeproject/
-
-integrazioni_necessarie.txt
-tmp architecture
-descrizione
-
-tests/
-
-InverterAnalysisDemo.ipynb
-
-altro/
+logs/
+benchmark/results/

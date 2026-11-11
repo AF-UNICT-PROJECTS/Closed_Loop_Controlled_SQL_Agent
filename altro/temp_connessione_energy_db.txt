@@ -1,0 +1,357 @@
+
+
+
+#1. CONNESSIONE
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from clickhouse_connect import get_client
+
+plt.style.use("ggplot")
+
+client = get_client(
+    host="xxxx",
+    port=8123,
+    username="xyz",
+    password="abc",
+    database="db",
+)
+
+
+
+
+#2. QUERY 1
+query = """
+SELECT
+    plant_id,
+    device_id,
+    name,
+    type,
+    product
+FROM plant_devices where plant_id='000000'
+"""
+
+# Scarica la lista di tutti i dispositivi a cui isamo interessati. 
+#I dispositivi sono di 2 tipi: Sensore satellite (type: Sensor tecnology) e Inverter (type: Solar Inverter). 
+#Per ogni impianto c'è un solo sensore satelite che da informazioni meteo e diversi inverter.
+df_devices = client.query_df(query)
+print(df_devices)
+
+
+
+
+#3. QUERY 2
+query = """
+SELECT
+    ts,
+    set_type,
+    metric,
+    idx,
+    value
+FROM measurements_long
+WHERE plant_id = '000000'
+  AND device_id = '111111'
+  AND ts >= toDate('2024-11-20')
+  AND ts <  toDate('2024-11-26')
+ORDER BY ts ASC
+"""
+
+# Scarica in dataframe
+df = client.query_df(query)
+print(df.head())
+
+# Converte timestamp
+df['ts'] = pd.to_datetime(df['ts'])
+
+# Ordina
+df = df.sort_values('ts')
+
+
+
+# --- 3. Conversioni temporali ---
+df['ts'] = pd.to_datetime(df['ts'])
+df['year']  = df['ts'].dt.year
+df['month'] = df['ts'].dt.month
+df['day']   = df['ts'].dt.day
+
+# --- 4. Nome colonna unico: metric + idx ---
+# Se idx è vuoto (NULL), lo trasformo in stringa vuota
+df['idx'] = df['idx'].astype(str).fillna('')
+df['metric_name'] = df.apply(lambda row: f"{row['metric']}_{row['idx']}" if row['idx'] != '' else row['metric'], axis=1)
+
+# --- 5. Pivot in formato wide ---
+df_wide = df.pivot_table(
+    index='ts',
+    columns='metric_name',
+    values='value',
+    aggfunc='first'          # se vuoi gestire duplicati metti max/min/mean
+)
+
+# --- 6. Riporta anche anno/mese/giorno nel pivot finale ---
+df_wide = df_wide.merge(df[['ts','year','month','day']].drop_duplicates(), on='ts')
+
+df_wide.head()
+
+
+
+
+
+#4. GRAFICI
+
+import matplotlib.pyplot as plt
+
+# Assicuriamoci che ts sia l'indice
+if 'ts' in df_wide.columns:
+    df_wide = df_wide.set_index('ts')
+
+# Lista delle colonne non-temporali da usare come metriche
+exclude_cols = {'year', 'month', 'day'}
+metric_cols = [c for c in df_wide.columns if c not in exclude_cols]
+
+print(f"Found {len(metric_cols)} metric columns:")
+
+for col in metric_cols:
+    print(f" - {col}")
+
+# Crea un line chart per ogni metrica
+for col in metric_cols:
+    plt.figure(figsize=(18, 4))  # nuova figura per ogni metrica
+
+    # line chart nel tempo
+    plt.plot(df_wide.index, df_wide[col])
+
+    plt.title(f"Time series - {col}")
+    plt.xlabel("Timestamp")
+    plt.ylabel(col)
+    plt.grid(True)
+    plt.tight_layout()
+    plt.show()
+
+
+
+
+SPIEGAZIONE CODICE
+
+	### 1. CONNESSIONE
+
+	* `import pandas as pd` e `import numpy as np` : Importano le librerie per la manipolazione dei dati tabellari e per il calcolo numerico.
+
+
+	* `import matplotlib.pyplot as plt` : Importa il modulo per la generazione dei grafici.
+
+
+	* `from clickhouse_connect import get_client` : Importa la funzione per stabilire la connessione con il database ClickHouse.
+
+
+	* `plt.style.use("ggplot")` : Imposta lo stile visivo "ggplot" per i grafici.
+
+
+	* `client = get_client(...)` : Istanzia la connessione al database remoto passando host, porta (8123), credenziali e nome del database.
+
+
+
+	### 2. QUERY 1
+
+	* `query = """ SELECT ... FROM plant_devices ... """` : Definisce la stringa SQL per estrarre l'elenco dei dispositivi (sensori meteo e inverter) associati all'impianto '10760592'.
+
+
+	* `df_devices = client.query_df(query)` : Invia la query a ClickHouse e salva il risultato in un DataFrame pandas chiamato `df_devices`.
+
+
+	* `print(df_devices)` : Stampa la tabella dei dispositivi estratti.
+
+
+
+	### 3. QUERY 2
+
+	* `query = """ SELECT ... FROM measurements_long ... """` : Definisce la query SQL per estrarre le misurazioni fisiche del dispositivo '10760596' per l'impianto specificato, filtrando i dati tra il 20 e il 26 novembre 2024.
+
+
+	* `df = client.query_df(query)` : Scarica i dati risultanti nel DataFrame `df`.
+
+
+	* `print(df.head())` : Mostra le prime cinque righe della tabella.
+
+
+	* `df['ts'] = pd.to_datetime(df['ts'])` : Converte la colonna del timestamp nel formato datetime di pandas per consentire operazioni temporali.
+
+
+	* `df = df.sort_values('ts')` : Ordina le righe del DataFrame in base alla colonna temporale.
+
+
+	* `df['year']`, `df['month']`, `df['day']` : Estraggono anno, mese e giorno dal timestamp generando tre colonne aggiuntive.
+
+
+	* `df['idx'] = df['idx'].astype(str).fillna('')` : Converte gli indici in formato testuale e sostituisce i valori vuoti (NULL) con stringhe vuote.
+
+
+	* `df['metric_name'] = df.apply(...)` : Crea una nuova colonna unificata combinando il nome della metrica e il suo indice.
+
+
+	* `df_wide = df.pivot_table(...)` : Converte la struttura dei dati dal formato "lungo" al formato "largo", utilizzando il timestamp come indice, i nomi delle metriche come colonne e i valori misurati all'interno delle celle prendendo il primo valore utile in caso di duplicati.
+
+
+	* `df_wide = df_wide.merge(...)` : Unisce nuovamente le colonne di anno, mese e giorno al nuovo DataFrame allargato.
+
+
+	* `df_wide.head()` : Stampa l'anteprima della tabella trasformata.
+
+
+
+	### 4. GRAFICI
+
+	* `if 'ts' in df_wide.columns : df_wide = df_wide.set_index('ts')` : Verifica l'esistenza della colonna timestamp e la imposta come indice ufficiale per agevolare il disegno dei grafici temporali.
+
+
+	* `exclude_cols` e `metric_cols` : Creano una lista contenente unicamente i nomi delle metriche fisiche da graficare, escludendo esplicitamente le colonne temporali (anno, mese, giorno).
+
+
+	* `print(...)` : Stampano a schermo il numero totale e i nomi delle metriche individuate.
+
+
+	* `for col in metric_cols : plt.figure(figsize=(18,4))` : Avvia un ciclo iterativo per ciascuna metrica e crea una nuova area di disegno larga 18 pollici e alta 4.
+
+
+	* `plt.plot(df_wide.index, df_wide[col])` : Disegna il grafico a linee posizionando il tempo sull'asse X e i valori della specifica metrica sull'asse Y.
+
+
+	* `plt.title`, `plt.xlabel`, `plt.ylabel` : Assegnano il titolo del grafico e le etichette testuali per i due assi.
+
+
+	* `plt.grid(True)` : Attiva una griglia di riferimento per la lettura dei dati.
+
+
+	* `plt.tight_layout()` : Regola i margini automaticamente per prevenire sovrapposizioni visive tra le etichette.
+
+
+	* `plt.show()` : Mostra il grafico completato, ripetendo il processo per tutte le metriche della lista.
+
+
+
+SPIEGAZIONE FUNZIONI IMPORTANTI DI PANDAS USATE
+
+	### 1. Funzione `apply` (Creare una nuova colonna unendo dati di altre colonne)
+
+	Questa funzione è utile quando devi leggere i valori di più colonne sulla stessa riga per generare un nuovo dato.
+
+	"Dati di partenza (`df`)"
+
+	| Nome | Cognome | Età |
+	| --- | --- | --- |
+	| Mario | Rossi | 30 |
+	| Luca | Bianchi | 25 |
+
+	"Codice Python"
+
+	```python
+	import pandas as pd
+
+	# Creazione del dataframe
+	dati = {'Nome': ['Mario', 'Luca'], 'Cognome': ['Rossi', 'Bianchi'], 'Età': [30, 25]}
+	df = pd.DataFrame(dati)
+
+	# Applichiamo la funzione riga per riga (axis=1)
+	df['Nome_Completo'] = df.apply(lambda row: f"{row['Nome']} {row['Cognome']}", axis=1)
+
+	```
+
+	"Risultato (`df`)"
+
+	| Nome | Cognome | Età | Nome_Completo |
+	| --- | --- | --- | --- |
+	| Mario | Rossi | 30 | Mario Rossi |
+	| Luca | Bianchi | 25 | Luca Bianchi |
+
+	---
+
+	### 2. Funzione `pivot_table` (Passare da formato Lungo a Largo)
+
+	Questa funzione serve per raggruppare i dati ed esporli orizzontalmente, trasformando i valori di una colonna in nuove intestazioni.
+
+	"Dati di partenza formato lungo (`df`)"
+
+	| Data | Sensore | Valore |
+	| --- | --- | --- |
+	| 2024-01-01 | Temperatura | 22.5 |
+	| 2024-01-01 | Umidità | 60.0 |
+	| 2024-01-02 | Temperatura | 23.1 |
+	| 2024-01-02 | Umidità | 58.0 |
+
+	"Codice Python"
+
+	```python
+	dati = {
+	    'Data': ['2024-01-01', '2024-01-01', '2024-01-02', '2024-01-02'],
+	    'Sensore': ['Temperatura', 'Umidità', 'Temperatura', 'Umidità'],
+	    'Valore': [22.5, 60.0, 23.1, 58.0]
+	}
+	df = pd.DataFrame(dati)
+
+	# Trasformazione in formato largo
+	df_wide = df.pivot_table(
+	    index='Data',         # Le righe saranno identificate dalla Data
+	    columns='Sensore',    # I tipi di sensore diventano le nuove colonne
+	    values='Valore',      # I numeri riempiono le celle
+	    aggfunc='first'
+	)
+
+	# Il reset_index() serve per far tornare 'Data' una colonna normale e non solo un indice
+	df_wide = df_wide.reset_index()
+
+	```
+
+	"Risultato formato largo (`df_wide`)"
+
+	| Data | Temperatura | Umidità |
+	| --- | --- | --- |
+	| 2024-01-01 | 22.5 | 60.0 |
+	| 2024-01-02 | 23.1 | 58.0 |
+
+	---
+
+	### 3. Funzione `merge` (Unire due tabelle diverse)
+
+	Questa funzione incrocia due DataFrame separati utilizzando una colonna che hanno in comune (come una chiave primaria).
+
+	"Tabella A (`df_clienti`)"
+
+	| ID_Cliente | Nome |
+	| --- | --- |
+	| 1 | Mario |
+	| 2 | Luca |
+
+	"Tabella B (`df_citta`)"
+
+	| ID_Cliente | Città |
+	| --- | --- |
+	| 1 | Roma |
+	| 2 | Milano |
+
+	"Codice Python"
+
+	```python
+	dati_clienti = {'ID_Cliente': [1, 2], 'Nome': ['Mario', 'Luca']}
+	df_clienti = pd.DataFrame(dati_clienti)
+
+	dati_citta = {'ID_Cliente': [1, 2], 'Città': ['Roma', 'Milano']}
+	df_citta = pd.DataFrame(dati_citta)
+
+	# Unione delle due tabelle basata sulla colonna 'ID_Cliente'
+	df_unito = df_clienti.merge(df_citta, on='ID_Cliente', how='inner')
+
+	```
+
+	"Risultato unione (`df_unito`)"
+
+	| ID_Cliente | Nome | Città |
+	| --- | --- | --- |
+	| 1 | Mario | Roma |
+	| 2 | Luca | Milano |
+
+
+
+
+
+
+
+

@@ -1,0 +1,79 @@
+templates:
+  elenco_impianti:
+    parameters: {}
+    goal: Elenca gli impianti fotovoltaici con plant_id e name, massimo 20 risultati.
+  dispositivi_impianto:
+    parameters:
+      plant_id: String
+    goal: Elenca i dispositivi dell'impianto {plant_id:String} con device_id, type e generator_power.
+  misure_dispositivo:
+    parameters:
+      plant_id: String
+      device_id: String
+      dal: Date
+      al: Date
+    goal: Mostra le misurazioni del dispositivo {device_id:String} dell'impianto {plant_id:String} tra {dal:Date}
+      e {al:Date}, ordinate per ts. Limita a 100 righe.
+  copertura_giornaliera:
+    parameters:
+      plant_id: String
+      device_id: String
+      giorno: Date
+    goal: Mostra la copertura giornaliera delle misurazioni del dispositivo {device_id:String} dell'impianto {plant_id:String}
+      alla data {giorno:Date}.
+  efficienza_giornaliera:
+    parameters:
+      device_id: String
+      giorno: Date
+    goal: Mostra l'efficienza giornaliera del dispositivo {device_id:String} alla data {giorno:Date}, includendo
+      mean_inv_eff, mean_pac e mean_pdc.
+  bench_s001:
+    parameters: {}
+    goal: Da plants elenca plant_id e name, ordinati per plant_id e name, massimo 20 righe.
+  bench_s002:
+    parameters:
+      plant_id: String
+    goal: Da plant_devices elenca device_id, type e generator_power per plant_id = {plant_id:String}, ordinati per
+      device_id, type e generator_power, massimo 100 righe.
+  bench_s003:
+    parameters:
+      plant_id: String
+      device_id: String
+      dal: Date
+      al: Date
+    goal: Da measurements_long mostra ts, set_type, metric, idx e value del plant_id {plant_id:String} e device_id
+      {device_id:String}, con toDate(ts) tra {dal:Date} e {al:Date} inclusi. Ordina per ts, set_type, metric, idx
+      e value. Massimo 100 righe.
+  bench_s004:
+    parameters:
+      plant_id: String
+      device_id: String
+      giorno: Date
+    goal: Da coverage_daily mostra date, expected_points, actual_points e coverage_pct per plant_id {plant_id:String},
+      device_id {device_id:String} e date {giorno:Date}. Ordina per date, expected_points, actual_points, coverage_pct.
+      Massimo 100 righe.
+  bench_s005:
+    parameters:
+      device_id: String
+      giorno: Date
+    goal: Da efficiency_daily mostra date, mean_inv_eff, mean_pac e mean_pdc per device_id {device_id:String} e
+      date {giorno:Date}. Ordina per date, mean_inv_eff, mean_pac, mean_pdc. Massimo 100 righe.
+  bench_s006:
+    parameters:
+      plant_id: String
+      device_id: String
+      dal: Date
+      al: Date
+    goal: Da measurements_long conta le righe per metric del plant_id {plant_id:String} e device_id {device_id:String},
+      con toDate(ts) tra {dal:Date} e {al:Date} inclusi. Restituisci metric e count(*) AS n, raggruppa e ordina
+      per metric, massimo 100 righe.
+  bench_s007:
+    parameters:
+      plant_id: String
+      device_id: String
+    goal: Unisci plant_devices d e device_measurement_sets s con INNER JOIN su plant_id e device_id. Filtra d.plant_id
+      = {plant_id:String} e d.device_id = {device_id:String}. Restituisci d.device_id, d.type e s.set_name, ordinati
+      per queste tre colonne. Massimo 100 righe.
+  bench_s008:
+    parameters: {}
+    goal: Conta tutte le righe di plants e restituisci count(*) AS n.

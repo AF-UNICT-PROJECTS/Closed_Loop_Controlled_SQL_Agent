@@ -1,0 +1,941 @@
+INFO SUL CODICE
+
+
+
+| Step | File                              			| Argomento                                              |
+|------|-----------------------------------		|--------------------------------------------------------|
+| 1    | constraints.yaml, config.py, state.py | Configurazione, vincoli e stato condiviso          |
+| 2    | runtime.py, graph.py (parte 1)    	| Costruzione e avvio del controller LangGraph          |
+| 3    | graph.py (parte 2)                		| Routing, Retry, Reflection, Repair e Budget            |
+| 4    | agent.py                          		| LLM, LangChain, prompt, Structured Output e token      |
+| 5    | harness.py                        		| Validazione SQL, SQLGlot e Policy Enforcement         |
+| 6    | database.py                       		| ClickHouse, esecuzione SQL, errori e timeout           |
+| 7    | evaluator.py                      		| Correttezza, equivalenza dei risultati e Goal Fidelity|
+| 8    | observability.py, audit_export.py 	| Eventi, logging, audit e metriche                      |
+| 9    | main.py, api.py                   		| Interfacce CLI e FastAPI                               |
+| 10   | benchmark.yaml, runner.py         	| Benchmark, Gold Path e Agent Path                      |
+| 11   | faults.py, results_store.py       		| Fault Injection, CSV, JSONL e risultati                |
+| 12   | Docker, test e integrazione       	| Esecuzione completa e verifica del progetto            |
+
+
+FILE config.py
+
+	ISTRUZIONE 1 : annotations (annotazione è tutto ciò che descrive una variabile/parametro)
+
+		premessa su cosa siano le "annotazioni"
+
+			In Python, le "annotazioni" (o type hints) sono etichette opzionali che aggiungi al codice per dichiarare esplicitamente 
+			quale tipo di dato ti aspetti che una variabile, un parametro di una funzione o un valore di ritorno debba contenere.
+
+			Un esempio pratico :
+
+			Python
+			def saluta(nome: str, eta: int) -> str:
+			    return f"Ciao {nome}, hai {eta} anni."
+
+			In Python classico senza le annotazioni di tipo, una funzione si limita a dichiarare i nomi dei parametri omettendone la natura.
+
+			Python
+			def calcola_prezzo_finale(prezzo_base, sconto):
+			    valore_sconto = prezzo_base * (sconto / 100.0)
+			    return prezzo_base - valore_sconto
+			    
+			L'interprete e gli strumenti di sviluppo non hanno modo di sapere a priori se le variabili prezzo_base 
+			e sconto debbano contenere numeri interi o valori decimali.
+
+		NB :
+
+			Le annotazioni (o type hints) indicano il tipo di dato previsto e si possono applicare a tre elementi principali :
+
+				Parametri delle funzioni : per specificare cosa deve ricevere la funzione in ingresso (es. sconto: float).
+
+				Valore di ritorno : per indicare quale tipo di dato la funzione restituirà alla fine della sua esecuzione (es. -> float).
+
+				Variabili standard : per dichiarare esplicitamente il tipo di una normale variabile all'interno del codice (es. totale: float = 100.50).
+
+			In sintesi, servono a "etichettare" qualsiasi contenitore di dati nel tuo script per rendere esplicito e prevedibile il suo contenuto.
+
+		PERCHÈ USIAMO LA LIBRERIA ANNOTATIONS NEL NS PROGETTO eseguito su python 3.13 (molto moderno, quindi molte sintassi recenti sono native e non richiedono import speciali)
+
+			Le caratteristiche salienti e i vantaggi reali di mantenere `from __future__ import annotations` nel tuo progetto su Python 3.13+ sono tre :
+
+				* Risoluzione dei riferimenti in avanti (Forward References) : puoi usare il nome di una classe come tipo di ritorno all'interno dei metodi 
+				della classe stessa prima che l'interprete abbia finito di leggerla interamente. 
+				Senza l'import, saresti costretto a scrivere il nome della classe manualmente tra virgolette (es. `-> "MiaClasse" :`).
+
+				* Ottimizzazione delle prestazioni : l'interprete non esegue il codice delle annotazioni a runtime
+				, risparmiando tempo di calcolo e memoria durante la fase di avvio del tuo applicativo o del benchmark.
+
+				* Compatibilità del codice : se condividi il progetto della tesi con qualcuno che esegue i test su Python 3.8 o 3.9
+				, il codice non andrà in crash leggendo l'operatore `|` (introdotto nella 3.10), ma valuterà pacificamente i tipi come stringhe.
+
+
+	ISTRUZIONE 2 : funzione deepcopy <> da copy
+
+		from copy import deepcopy
+		
+		//funzione copy
+		originale = {
+		    "agent": {"max_iterations": 3}
+		}
+
+		copia = originale.copy()
+
+		copia["agent"]["max_iterations"] = 10
+
+
+		//funzione deepcopy
+		copia = deepcopy(originale)
+
+		copia["agent"]["max_iterations"] = 10
+
+		Adesso originale conserva il valore 3.
+
+
+	ISTRUZIONE 3 : operatore pipe |
+
+		Riguardo alla tua seconda domanda sull'operatore | (pipe) all'interno di def load_yaml(path : str | Path) :
+		Sì, l'operatore fa parte delle annotazioni. In Python indica il tipo "Unione" e significa letteralmente "OPPURE".
+		Scrivere str | Path indica che il parametro path accetta in ingresso una stringa (ad esempio "config/benchmark.yaml") oppure un oggetto di tipo Path.
+
+		Questa specifica sintassi con il simbolo | è stata introdotta ufficialmente in Python 3.10. 
+		Aver inserito from __future__ import annotations all'inizio del tuo file ti permette di usare questa sintassi moderna 
+		anche se il tuo codice viene eseguito su versioni precedenti (come Python 3.8 o 3.9)
+		, perché l'interprete la leggerà temporaneamente come una stringa di testo prevenendo l'errore bloccante.
+
+		In sintesi : usando "from __future__ import annotations" la sintassi del pipe resta validaretroattivamente fino alla versione 3.7 NON prima !!!
+		
+		Qui "def load_yaml(path: str | Path) -> dict[str, Any]:"
+		
+			path può essere una stringa O un oggetto Path
+		
+	ISTRUZIONE 4 : variabile dizionario con annotazione sul tipo
+
+		python classico
+
+			# type: dict
+			impostazioni = {
+			    "host" : "localhost",
+			    "porta" : 8000,
+			    "debug" : True,
+			    "profili" : ["benchmark", "dev"]
+			}
+
+		python moderno (3.7+)
+			
+			from typing import Any
+
+			# Creazione di una variabile con l'annotazione
+			impostazioni : dict[str, Any] = {
+			    "host" : "localhost",
+			    "porta" : 8000,
+			    "debug" : True,
+			    "profili" : ["benchmark", "dev"]
+			}
+
+			# Utilizzo dell'annotazione nei parametri di una funzione
+			def carica_sistema(config : dict[str, Any]) -> None :
+			    porta_scelta = config.get("porta")
+			    print("Sistema in ascolto")	
+				
+			Analizzando i singoli componenti :
+
+				config : È il nome del contenitore dei dati.
+
+				dict : Definisce la struttura principale, cioè un dizionario Python.
+
+				str : Impone che le chiavi usate per accedere ai dati siano esclusivamente testuali.
+
+				Any : Importato dal modulo typing, indica che i valori associati alle chiavi non hanno restrizioni di tipo e possono variare liberamente.
+			
+	ISTRUZIONE 5 : uso dei files yaml
+
+		import yaml
+
+			Importa il modulo Python fornito dalla libreria esterna PyYAML, presente nel nostro requirements.txt.
+
+			Serve per convertire YAML in oggetti Python e viceversa.
+			
+		return yaml.safe_load(file) or {}
+		
+			yaml.safe_load(file) legge il contenuto YAML e restituisce una struttura Python.
+
+			Ad esempio.	
+				
+				agent:
+				  max_iterations: 3	
+				  
+				Viene convertito in.
+				  
+				{
+				    "agent": {
+					"max_iterations": 3
+				    }
+				}
+			  
+				La parte or {} serve come valore di riserva.
+
+					Se il caricamento restituisce None, per esempio perché il file è vuoto, la funzione restituisce un dizionario vuoto.
+				  
+			NB : sul costrutto OR
+
+				Il costrutto si basa sull'operatore logico or (valutazione a corto circuito)
+				, che è una caratteristica strutturale presente nel linguaggio fin dalle sue origini.
+				
+		
+	ISTRUZIONE 6 : oggetto Path
+
+		with Path(path).open("r", encoding="utf-8") as file:
+			
+		La possiamo scomporre in quattro operazioni.
+		1. Path(path) converte il percorso in un oggetto Path.
+		2. .open("r") apre il file in lettura.
+		3. encoding="utf-8" definisce la codifica del testo.
+		4. with ... as file gestisce automaticamente la chiusura del file.
+
+		with è un costrutto Python che utilizza un context manager.
+
+		Per il nostro caso è come scrivere.	
+			
+			file = open(path, "r", encoding="utf-8")
+			try:
+			    # Leggi il file
+			    pass
+			finally:
+			    file.close()	
+			
+	ISTRUZIONE 7 : uso funzione load_constraints
+
+		def load_constraints(
+		    path: str | Path = "config/constraints.yaml"
+		) -> dict[str, Any]:
+		    return load_yaml(path)
+
+		Quindi possiamo chiamare.
+			
+			config = load_constraints()	
+			
+		Oppure.	
+			
+			config = load_constraints("config/constraints_test.yaml")
+			
+		Una volta eseguito il caricamento, possiamo accedere alle proprietà del dizionario.	
+			
+			config = load_constraints()
+
+			print(config["agent"]["max_iterations"])	
+
+	ISTRUZIONE 8 : uso della funzione deep_merge
+
+		Riceve due parametri.
+
+			base è la configurazione di partenza.
+
+			override è un dizionario contenente le proprietà da sostituire. Può anche essere None.
+
+		Esempio d'uso
+
+			Nel file config/benchmark.yaml, il task T010 prevede un override del budget di token.
+
+			Possiamo simulare il funzionamento con questo codice.
+
+			from app.config import load_constraints, deep_merge
+
+			# Configurazione originale
+			base = load_constraints()
+
+			# Override per uno specifico task
+			override = {
+			    "agent": {
+				"max_total_tokens": 1
+			    }
+			}
+
+			# Nuova configurazione
+			config_task = deep_merge(base, override)
+
+			print(base["agent"]["max_total_tokens"])
+			print(config_task["agent"]["max_total_tokens"])
+			print(config_task["agent"]["max_iterations"])
+
+			Il risultato atteso è.
+
+				5000
+				1
+				3
+
+FILE state.py
+
+	ISTRUZIONE 9 : dizionari TypedDict : posso creare un dizionario stabilendo il tipo per ogni chiave e rendendo le chiavi opzionali
+
+		from typing import TypedDict
+
+		class Persona(TypedDict, total=False) :
+		    nome : str
+		    eta : int
+		    email : str
+
+		# Questo dizionario è valido anche se manca "email"
+		utente_uno : Persona = {"nome" : "Mario", "eta" : 30}
+
+		# Questo dizionario è valido perché tutte le chiavi sono opzionali
+		utente_due : Persona = {"email" : "test@test.it"}
+
+
+
+		NB : in python classico NON era possibile nè con dict , nè con la sintassi dict[str, str | int | float]
+
+			//dict classico
+
+				# Metodo 1 : Istanza tramite parentesi graffe (metodo più diffuso)
+				utente = {
+				    "nome" : "Mario",
+				    "eta" : 30,
+				    "citta" : "Roma"
+				}
+
+				# Metodo 2 : Istanza tramite costruttore dict()
+				configurazione = dict(host="localhost", porta=8080, attivo=True)
+
+				# Istanza di un dizionario vuoto
+				dati_vuoti = {}
+
+			//dict[str, str | int | float]
+
+				Contesto di utilizzo, Sintassi di inserimento
+				
+				Variabile standard,"nome_variabile : dict[str, str | int | float] = valore"
+				
+				Parametro in ingresso,"def funzione(parametro : dict[str, str | int | float]) :"
+				
+				Valore di ritorno,"def funzione() -> dict[str, str | int | float] :"
+
+
+FILE runtime.py
+
+	Comprendiamo prima la struttura generale
+
+		Nel progetto abbiamo due livelli distinti.
+
+			Il Runtime costruisce l'infrastruttura necessaria all'agente e ne gestisce l'avvio.
+
+			LangGraph controlla il flusso operativo dell'agente, decidendo quali funzioni eseguire e in quale ordine.
+
+	ISTRUZIONE 10 : decoratore di classe @dataclass
+
+		Il modulo dataclasses (introdotto in Python 3.7) e in particolare il decoratore @dataclass servono 
+		a eliminare il codice ripetitivo quando si creano classi progettate principalmente per immagazzinare dati.
+
+		In Python classico, per creare una classe che memorizza semplici informazioni
+		, devi definire a mano il costruttore __init__ per ricevere e assegnare ogni singola variabile. 
+		Inoltre, se vuoi stampare l'oggetto a schermo in modo leggibile o confrontare due oggetti per vedere se contengono gli stessi dati
+		, devi scrivere manualmente anche i metodi speciali __repr__ e __eq__.
+
+		Aggiungendo @dataclass sopra la definizione della classe, Python legge le annotazioni di tipo delle variabili 
+		e genera tutti questi metodi strutturali automaticamente dietro le quinte.
+
+		Classe Python Tradizionale
+
+			Senza la libreria, devi scrivere manualmente il metodo di inizializzazione e ripetere il nome di ogni variabile tre volte.
+
+			class Prodotto :
+			    def __init__(self, nome: str, prezzo: float, quantita: int) :
+				self.nome = nome
+				self.prezzo = prezzo
+				self.quantita = quantita
+
+			# Creazione dell'oggetto
+			articolo = Prodotto("Mouse", 25.50, 10)
+
+		Classe con @dataclass
+
+			Con la libreria, dichiari semplicemente i nomi delle variabili e i loro tipi. 
+			L'interprete Python scriverà l'intero metodo __init__ dietro le quinte in modo invisibile.
+
+			from dataclasses import dataclass
+
+			@dataclass
+			class Prodotto :
+			    nome: str
+			    prezzo: float
+			    quantita: int
+
+			# Creazione dell'oggetto (funziona esattamente come prima)
+			articolo = Prodotto("Mouse", 25.50, 10)
+
+
+	ISTRUZIONE 10bis : metodo post_init per le classi @dataclass
+
+		__post_init__() è un metodo speciale riconosciuto da dataclass.
+
+		Viene chiamato automaticamente dopo il costruttore generato.
+
+		La sequenza è quindi questa.
+
+			ControlledSQLRuntime(...)
+				|
+				v
+			__init__() generato da dataclass
+				|
+				v
+			Assegnazione degli attributi
+				|
+				v
+			__post_init__()
+				|
+				v
+			Costruzione dei componenti
+
+		Non dobbiamo richiamare personalmente __post_init__().
+
+
+
+		Il metodo __post_init__ viene eseguito automaticamente subito dopo che il metodo __init__ 
+		(generato in automatico dal decoratore @dataclass) ha terminato l'assegnazione delle variabili. 
+		Non svolge la stessa identica funzione, ma rappresenta il secondo passo tecnico dell'inizializzazione.
+
+		Ecco le differenze esatte tra i due momenti :
+
+			Fase 1 (__init__ automatico) : riceve i dati in ingresso (come config o provider) 
+			e si limita a salvarli nelle rispettive variabili della classe (eseguendo dietro le quinte self.config = config).
+
+			Fase 2 (__post_init__ manuale) : utilizza i dati appena salvati per istanziare oggetti complessi (come ClickHouseAdapter o SQLAgent)
+			, oppure per calcolare e creare nuove variabili che l'utente non deve passare direttamente (come self.harness e self.graph).
+
+		Potresti assolutamente usare una classe normale con un unico metodo __init__ scritto interamente da te. 
+		La scelta di usare @dataclass abbinato a __post_init__ serve per non rinunciare ai vantaggi della libreria
+		, mantenendo il codice più pulito. 
+		Questo approccio garantisce che la libreria scriva al posto tuo tutto il codice ripetitivo
+
+
+	ISTRUZIONE 11 : quello che segue una import è sempre una classe ?
+
+		No. In Python, l'elemento che segue la parola chiave import non è obbligatoriamente una classe. 
+		L'istruzione di importazione serve per caricare nel tuo file corrente un qualsiasi oggetto definito all'interno del modulo specificato.
+
+		Questo significa che puoi importare classi, ma anche funzioni, variabili, costanti o interi sottomoduli.
+
+		Tuttavia, nel tuo caso specifico (SQLAgent), è quasi certamente una classe. 
+		In Python esiste una convenzione standard (chiamata PEP 8) per assegnare i nomi agli oggetti : 
+		le classi vengono scritte con l'iniziale maiuscola e senza spazi (CamelCase).
+
+		Elemento importato,Esempio di istruzione,Convenzione di scrittura (PEP 8)
+
+		Classe			,from app.agent import SQLAgent		,Iniziali maiuscole (CamelCase).
+		Funzione			,from app.agent import avvia_agente		,Tutto minuscolo con underscore (snake_case).
+		Variabile / Costante	,from app.agent import TIMEOUT_MAX	,Tutto maiuscolo con underscore (UPPER_CASE).
+		Sottomodulo		,from app import agent				,Nome del file in minuscolo.
+
+
+FILE graph.py
+
+Premessa sui grafi LangGraph
+
+	Un grafo è composto essenzialmente da tre elementi.
+
+	Elemento			Significato							Nel nostro progetto
+
+	Nodo (Node)		Funzione che esegue un'operazione		generate_sql()
+	Arco (Edge)		Collegamento tra nodi					generate verso harness tramite il controllo del budget
+	Stato (State)		Informazioni condivise				AgentState
+
+	Esistono due principali tipologie di archi.
+
+		Archi normali. Il flusso prosegue sempre verso lo stesso nodo.
+
+		Archi condizionali. Il nodo successivo dipende da una funzione che valuta lo stato corrente.
+
+	Questi ultimi sono fondamentali per costruire agenti controllati perché permettono di decidere se proseguire
+	, riprovare, riparare oppure terminare.
+
+
+ISTRUZIONE 12 : annotazione Callable
+
+	L'istruzione `from typing import Callable` importa un'annotazione di tipo specifica per indicare che una variabile
+	, un parametro o un valore di ritorno è una **funzione** (o un qualsiasi oggetto eseguibile tramite parentesi tonde).
+
+	In Python è possibile passare una funzione come parametro a un'altra funzione (le funzioni sono oggetti di prima classe). 
+	La libreria `Callable` permette di dichiarare in modo rigoroso quale struttura esatta 
+	deve avere la funzione passata come argomento.
+
+	La sintassi richiede due parametri racchiusi tra parentesi quadre :
+
+		1. Una lista tra parentesi quadre `[]` contenente i tipi dei parametri in ingresso della funzione.
+		2. Il tipo del valore di ritorno restituito dalla funzione.
+
+	Ecco un esempio pratico :
+
+		```python
+		from typing import Callable
+
+		# La funzione "calcola" richiede come primo parametro una funzione ("operazione")
+		# Questa funzione deve obbligatoriamente accettare due interi e restituire un intero
+		def calcola(operazione : Callable[[int, int], int], a : int, b : int) -> int :
+		    return operazione(a, b)
+
+		# Questa funzione rispetta l'annotazione (due interi in ingresso, un intero in uscita)
+		def somma(x : int, y : int) -> int :
+		    return x + y
+
+		# Esecuzione corretta : passo la funzione "somma" senza parentesi (la passo come oggetto)
+		risultato = calcola(somma, 5, 3)
+
+		```
+
+	Se passassi alla funzione `calcola` una funzione con una struttura diversa
+	(ad esempio, una funzione che accetta stringhe o restituisce valori booleani)
+	, l'editor di codice segnalerebbe immediatamente un errore di tipo.
+
+	NB : usando Callable rendiamo i componenti Type Checker e VSCode in grado
+	di verificare se un parametro funzione è passato corretamente o no, per esempio.
+	Cioè questa annotazione attiva gli strumenti di analisi statica dei tipi, cosa che non accadrebbe
+	senza perchè python è a tipizzazione dinamica.
+
+
+ISTRUZIONE 13 : add_node
+
+	Il metodo add_node() associa un nome a una funzione Python.
+
+	"generate" è il nome del nodo nel grafo.
+
+	generate_sql è la funzione che LangGraph deve eseguire quando raggiunge quel nodo.
+	13.1 Perché non scriviamo generate_sql() ?
+	Osserva.
+	graph.add_node("generate", generate_sql)
+
+
+
+	La funzione viene passata senza parentesi.
+
+	Questo significa che stiamo passando un riferimento alla funzione, non eseguendola immediatamente.
+
+	La differenza è fondamentale.
+	generate_sql
+
+
+
+	Rappresenta la funzione stessa.
+	generate_sql(state)
+
+
+
+	Esegue la funzione passando un argomento.
+
+	Nel nostro caso LangGraph ha bisogno di ricevere la funzione, conservarla e richiamarla quando l'esecuzione raggiunge il nodo corrispondente.
+
+	Questo funzionamento è possibile perché in Python anche le funzioni sono oggetti e possono essere passate come argomenti.
+
+
+ISTRUZIONE 14 : routing
+
+	14.2 Un arco condizionale con add_conditional_edges()
+	Righe 308-312.
+	graph.add_conditional_edges(    "budget",    route_budget,    {        "generate": "generate",        "execute": "execute",        "finalize": "finalize"    },)
+
+
+
+	Questa istruzione è molto più interessante.
+
+	Scomponiamola.
+
+	"budget" indica il nodo dal quale parte il collegamento.
+
+	route_budget è la funzione che decide quale percorso intraprendere.
+
+	Il dizionario finale specifica come interpretare i valori restituiti dalla funzione di routing.
+
+	Possiamo rappresentare la logica così.
+	Nodo budget
+	     |
+	     v
+	route_budget(state)
+	     |
+	     +-- "generate"  -> Nodo generate
+	     |
+	     +-- "execute"   -> Nodo execute
+	     |
+	     +-- "finalize"  -> Nodo finalize
+
+
+	Nella nostra implementazione route_budget() restituisce una stringa.
+
+	Ad esempio.
+	return "generate"
+
+
+
+	LangGraph utilizza il dizionario dei collegamenti per capire quale nodo eseguire.
+
+	Una funzione di routing non è necessariamente un nodo del grafo. Nel nostro caso è una funzione che viene invocata per scegliere il nodo successivo e non viene registrata con add_node().
+	14.3 Il codice reale della funzione route_budget()
+	def route_budget(state: AgentState):    if state.get("final_status"):        return "finalize"    if state.get("next_action") == "retry_execute":        return "execute"    return "generate"
+
+
+
+	Questa funzione controlla tre possibili situazioni.
+
+	Se è presente uno stato finale, il processo passa a finalize.
+
+	Se il campo next_action indica un Retry, il processo ritorna a execute.
+
+	In tutti gli altri casi passa a generate.
+
+	Quindi il nodo budget è un punto centrale di controllo del sistema.
+
+	Nel prossimo step analizzeremo più approfonditamente perché questi controlli vengono eseguiti anche nei cicli di Retry e Repair.
+
+ISTRUZIONE 15 : compile
+
+	L'ultima istruzione merita particolare attenzione.
+	return graph.compile()
+
+
+
+	compile() trasforma la definizione del grafo in un oggetto eseguibile.
+
+	Durante la compilazione LangGraph verifica la struttura del grafo e prepara il meccanismo necessario a gestire l'esecuzione dei nodi.
+
+	L'oggetto risultante è quello che ControlledSQLRuntime memorizza in self.graph.
+
+	Il grafo compilato espone il metodo invoke() che abbiamo già incontrato.
+
+ISTRUZIONE 16 : dividere una stringa su più righe con le parentesi tonde
+
+	testo = (
+	    "Buongiorno "
+	    "a tutti"
+	)
+
+	Il risultato è "Buongiorno a tutti".
+
+ISTRUZIONE 17 : formatted string
+
+	Permette di inserire il valore di un'espressione direttamente dentro una stringa.
+
+	Esempio.
+	errore = "Unknown identifier prezzo_totale"messaggio = f"Errore SQL: {errore}"
+
+
+
+	Il contenuto di messaggio sarà.
+	Errore SQL: Unknown identifier prezzo_totale
+
+
+ISTRUZIONE 18 : cosa è pydantic
+
+	3.1 Che cos'è Pydantic ?
+	Pydantic è una libreria Python che permette di definire strutture dati e controllare che i valori ricevuti siano compatibili con i tipi dichiarati.
+
+	Per esempio.
+	from pydantic import BaseModelclass Prodotto(BaseModel):    nome: str    prezzo: float
+
+
+
+	Abbiamo definito una struttura dati chiamata Prodotto.
+
+	Possiamo creare un oggetto.
+	p = Prodotto(nome="Monitor", prezzo=180.0)print(p.nome)print(p.prezzo)
+
+
+
+	Output.
+	Monitor
+	180.0
+
+
+	Se omettiamo una proprietà obbligatoria, come prezzo, Pydantic produce un errore di validazione.
+
+	Questo è particolarmente utile quando i dati provengono dall'esterno, come una risposta di un modello LLM.
+	3.2 Differenza tra dataclass e BaseModel
+
+	Nel progetto usiamo entrambe.
+
+	Caratteristica	dataclass	Pydantic BaseModel
+
+	Libreria								Standard Python	Esterna
+
+	Costruttore automatico					Sì				Sì
+	Annotazioni di tipo						Sì				Sì
+	Validazione automatica all'istanziazione		Non normalmente	Sì
+	Generazione schema JSON					Non direttamente	Sì
+	Utilizzo nel progetto						AgentGeneration	SQLProposal
+
+	Quindi Pydantic è particolarmente adatto ai dati restituiti dal modello
+	, mentre una dataclass è sufficiente per rappresentare le informazioni che il nostro codice ha già elaborato.
+
+
+ISTRUZIONE 19 : SQLProposal
+
+	class SQLProposal(BaseModel):
+	    sql: str = Field(description="Una singola query SELECT valida per ClickHouse")
+	    
+	    
+	Nonostante contenga soltanto due righe, questa classe ha un ruolo fondamentale.
+
+	Definisce la struttura che vogliamo ottenere come risposta dal modello LLM.
+	8.1 Perché non chiediamo semplicemente una stringa ?
+	Un modello LLM potrebbe rispondere così.
+	Ecco la query SQL richiesta:
+
+	SELECT nome, prezzo
+	FROM negozio.prodotti
+	WHERE prezzo > 100;
+
+	Questa query seleziona i prodotti con prezzo superiore a 100.
+
+
+	Per una conversazione normale sarebbe una risposta perfettamente comprensibile.
+
+	Per un programma che deve ricavare automaticamente la SQL, invece, è più comodo ricevere dati strutturati.
+
+	Per esempio.
+	{
+	  "sql": "SELECT nome, prezzo FROM negozio.prodotti WHERE prezzo > 100"
+	}
+
+
+	In questo modo il codice può recuperare direttamente il valore della proprietà sql
+	, senza dover cercare la query all'interno di una risposta discorsiva.
+
+
+
+
+	8.3 La proprietà sql
+	sql: str = Field(    description="Una singola query SELECT valida per ClickHouse")
+
+
+
+	Questa istruzione contiene tre elementi.
+
+	sql è il nome del campo.
+
+	str indica che il valore deve essere una stringa.
+
+	Field(...) permette di specificare informazioni aggiuntive sul campo.
+
+	In particolare, description fornisce una descrizione del valore atteso.
+
+	La descrizione può essere utilizzata dal meccanismo di Structured Output per comunicare al modello quale contenuto generare.
+
+	Attenzione però a una distinzione fondamentale.
+
+
+
+
+
+
+
+
+
+
+	8.5 Perché utilizziamo SQLProposal.model_json_schema() ?
+	Pydantic permette di trasformare la definizione di un modello in uno schema JSON.
+
+	Nel nostro caso.
+	SQLProposal.model_json_schema()
+
+
+
+	Produce una struttura equivalente a.
+	{
+	  "properties": {
+	    "sql": {
+	      "description": "Una singola query SELECT valida per ClickHouse",
+	      "title": "Sql",
+	      "type": "string"
+	    }
+	  },
+	  "required": ["sql"],
+	  "title": "SQLProposal",
+	  "type": "object"
+	}
+
+
+	Questo schema specifica che l'output deve essere un oggetto con una proprietà obbligatoria sql, il cui valore è una stringa.
+
+	È importante capire la differenza.
+
+	SQLProposal è una classe Python.
+
+	SQLProposal.model_json_schema() restituisce invece un dizionario Python che rappresenta uno schema JSON.
+
+
+ISTRUZIONE 20 : stringhe multilinea
+
+	La prima istruzione è.
+	prompt = f"""
+
+
+
+	In Python possiamo creare stringhe che occupano più righe utilizzando tre virgolette consecutive.
+
+	Per esempio.
+	testo = """Prima rigaSeconda rigaTerza riga"""
+
+
+
+	In questo modo non siamo obbligati a inserire manualmente \n per ogni nuova riga.
+
+
+ISTRUZIONE 21 : docstring
+
+	class ControlHarness:
+	    """Policy enforcement deterministico.
+
+	    L'LLM propone una query, ma non decide se essa e' autorizzata.
+	    Questa responsabilita' appartiene all'Harness.
+	    """
+
+		La docstring
+		Il testo racchiuso tra tre virgolette è una docstring.
+
+		Una docstring descrive il comportamento di un modulo, di una classe o di una funzione.
+
+		A differenza di un normale commento preceduto da #, la docstring viene conservata come attributo speciale __doc__.
+
+		Per esempio.
+		print(ControlHarness.__doc__)
+
+
+
+		Permette di visualizzare la descrizione associata alla classe.
+
+
+ISTRUZIONE 22 : scorrimento tupla col for
+
+	for pattern in self._FORBIDDEN_TEXT_PATTERNS:
+
+	Il ciclo for permette di eseguire ripetutamente un blocco di codice per ciascun elemento di una collezione.
+
+	Nel nostro caso la collezione è la tupla definita precedentemente.
+
+
+FILE evaluator.py
+
+	ISTRUZIONE 23 : Il decoratore @staticmethod
+
+		Normalmente un metodo di una classe riceve come primo parametro self.
+
+		Per esempio.
+		class Esempio:    def metodo(self):        return "ciao"
+
+
+
+		Un metodo dichiarato con @staticmethod, invece, non riceve automaticamente self.
+		class Esempio:    @staticmethod    def somma(a, b):        return a + b
+
+
+
+		Possiamo richiamarlo direttamente attraverso la classe.
+		risultato = Esempio.somma(3, 5)
+
+
+		Per questo è stato definito come metodo statico.
+
+
+	ISTRUZIONE 24 : le quadre vengono usate per stabilire che la classe è generics
+
+		Esempio in evaluator.py
+
+			Esatto, la tua deduzione è perfettamente corretta. In quel contesto specifico, le parentesi quadre non creano un set vuoto
+			, ma rappresentano la sintassi standard per gestire i **Generics** nell'ambito del Type Hinting (Annotazione dei Tipi).
+
+			In Python le parentesi quadre assumono significati tecnici diametralmente opposti a seconda della posizione 
+			in cui vengono inserite all'interno del codice :
+
+				| Sintassi Python | Contesto Operativo | Significato Tecnico |
+				| --- | --- | --- |
+				| `visited: set[int]` | Dichiarazione (Type Hinting) | Le quadre gestiscono i Generics. Indicano che l'insieme dovrà contenere solo interi. Non allocano dati in memoria. |
+				| `visited = set()` | Inizializzazione (Runtime) | Le parentesi tonde invocano il costruttore della classe, creando materialmente un insieme vuoto. |
+				| `visited = []` | Inizializzazione (Runtime) | Le quadre usate come assegnazione di valore creano fisicamente una **lista** vuota, che è un oggetto diverso. |
+				| `visited: dict[str, Any]` | Dichiarazione (Generics composti) | Definisce le tipologie interne di un dizionario (chiavi testuali, valori di qualsiasi tipo). |
+
+			Dalla versione 3.9 di Python l'uso delle parentesi quadre per i Generics è stato integrato direttamente 
+			nelle classi base del linguaggio (`list`, `dict`, `set`, `tuple`). 
+			Questa evoluzione architetturale consente di formalizzare il contenuto interno delle strutture dati senza dover istanziare nulla
+			, fornendo un contratto rigoroso che gli analizzatori statici (come Mypy) possono verificare prima ancora di eseguire il programma.
+
+	ISTRUZIONE 25 : l'asterisco nella firma di un metodo
+	
+		12.1 Che cosa significa * ?
+		In una firma Python, il carattere * da solo indica che i parametri successivi devono essere passati per nome.
+
+		Esempio
+
+			def evaluate_result(
+			    expected: list[dict[str, Any]],
+			    actual: list[dict[str, Any]],
+			    comparison_mode: str = "unordered_rows",
+			    *,
+			    absolute_tolerance: float = 1e-6,
+			    relative_tolerance: float = 1e-9,
+			) -> dict[str, Any]:
+
+			Quindi questa chiamata è valida.
+			evaluate_result(    expected,    actual,    absolute_tolerance=0.001)
+
+		Mentre non possiamo passare absolute_tolerance come un quarto argomento posizionale.
+
+		Questa caratteristica rende le chiamate più esplicite ed evita di confondere la tolleranza assoluta con quella relativa.
+
+
+FILE observability.py
+
+ISTRUZIONE 26 : json vs jsonl
+
+	Differenza fra JSON e JSONL
+	Un normale file JSON contenente tre eventi potrebbe avere questa forma.
+	[
+	  {"event_type": "RUN_STARTED"},
+	  {"event_type": "SQL_GENERATED"},
+	  {"event_type": "RUN_FINISHED"}
+	]
+
+
+	Un file JSONL contiene invece.
+	{"event_type":"RUN_STARTED"}
+	{"event_type":"SQL_GENERATED"}
+	{"event_type":"RUN_FINISHED"}
+
+
+	JSONL è comodo per un file di audit perché permette di aggiungere un nuovo evento in fondo al file senza dover riscrivere l'intero documento.
+
+	Inoltre possiamo leggerlo progressivamente, una riga alla volta.
+
+	Questo è il motivo per cui il nostro progetto lo utilizza.
+
+
+File benchmark.yaml
+
+	ISTRUZIONE 27 : Il simbolo YAML > permette di scrivere una stringa su più righe, ripiegando normalmente i ritorni a capo in spazi.
+
+File runner.py
+
+	ISTRUZIONE 28 : Type Hinting
+	
+	"current: BaseException | None = exc"
+
+		Questa singola riga di codice condensa due concetti architetturali fondamentali del Python moderno : l'assegnazione di una variabile a runtime e la sua rigida tipizzazione statica.	
+
+		A livello esecutivo, il codice assegna **esclusivamente `exc**` alla variabile `current`.
+
+		Tutto ciò che si trova tra i due punti `:` e il simbolo di uguale `=` viene totalmente ignorato dal computer durante l'esecuzione materiale del programma.
+
+		Per capire meglio, pensa a un esempio molto più semplice e quotidiano :
+		`eta : int = 30`
+		In questo caso, cosa stai inserendo dentro la variabile `eta` ? Stai inserendo il numero `30`. La parola `int` non è il dato, è solo un'etichetta che avvisa gli altri programmatori: *"Guardate che qui dentro ci vanno solo numeri interi"*.
+
+		La tua riga di codice si divide esattamente nello stesso modo, in due universi paralleli : quello delle *regole* (Type Hinting) e quello dei *dati* (Assegnazione).
+
+		| Porzione di Codice | Ruolo Tecnico | Impatto sulla Memoria (Runtime) |
+		| --- | --- | --- |
+		| `current` | Nome della variabile | Identifica il contenitore in memoria. |
+		| `: BaseException | None` | Etichetta (Type Hinting) | **Nessuno**. Viene ignorata dal server. È un "post-it" per dire al programmatore cosa ci finirà dentro. |
+		| `= exc` | Assegnazione reale | Il dato vero e proprio (l'errore) contenuto in `exc` viene fisicamente inserito nella variabile `current`. |
+
+		In sintesi : `BaseException` non è un oggetto che viene passato o memorizzato. È solo una regola scritta a livello testuale per documentare che la variabile `current` (che ora contiene la copia di `exc`) è destinata a ospitare errori di sistema.
+
+
+
+
+

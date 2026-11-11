@@ -5,14 +5,13 @@ from decimal import Decimal, InvalidOperation
 from numbers import Number
 from typing import Any
 
-
 # Il benchmark confronta i dati restituiti, non il testo delle query SQL o i loro alias.
 # Sono disponibili anche modalità rigorose quando i nomi delle colonne sono vincolanti.
 _SUPPORTED_MODES = {
-    "unordered_rows",         # Ignora l'ordine delle righe e ammette alias diversi.
-    "ordered_rows",           # Rispetta l'ordine delle righe e ammette alias diversi.
+    "unordered_rows",  # Ignora l'ordine delle righe e ammette alias diversi.
+    "ordered_rows",  # Rispetta l'ordine delle righe e ammette alias diversi.
     "strict_unordered_rows",  # Ignora l'ordine delle righe, ma richiede gli stessi nomi di colonna.
-    "strict_ordered_rows",    # Richiede lo stesso ordine delle righe e gli stessi nomi di colonna.
+    "strict_ordered_rows",  # Richiede lo stesso ordine delle righe e gli stessi nomi di colonna.
 }
 
 
@@ -44,8 +43,11 @@ def _same_value(left: Any, right: Any, abs_tol: Decimal, rel_tol: Decimal) -> bo
 
 
 def _same_row(
-    expected_row: dict[str, Any], actual_row: dict[str, Any],
-    strict_columns: bool, abs_tol: Decimal, rel_tol: Decimal,
+    expected_row: dict[str, Any],
+    actual_row: dict[str, Any],
+    strict_columns: bool,
+    abs_tol: Decimal,
+    rel_tol: Decimal,
 ) -> bool:
     if len(expected_row) != len(actual_row):
         return False
@@ -91,10 +93,10 @@ def evaluate_result(
     absolute_tolerance: float = 1e-6,
     relative_tolerance: float = 1e-9,
 ) -> dict[str, Any]:
-    """Compare SELECT results, tolerating harmless aliases and numeric noise.
+    """Confronta risultati SELECT, tollerando alias e piccole differenze numeriche.
 
-    Returns a deterministic 0/1 goal fidelity; this is not a probabilistic
-    semantic score. Values with different SELECT projection order still differ.
+    Goal fidelity vale 0 oppure 1, non è una stima semantica probabilistica.
+    Con alias diversi conta la posizione delle colonne nella SELECT.
     """
     if comparison_mode not in _SUPPORTED_MODES:
         raise ValueError(f"Modalita' di confronto non supportata: {comparison_mode}")
@@ -110,8 +112,7 @@ def evaluate_result(
     elif any(len(x) != len(y) for x, y in zip(expected, actual)) and ordered:
         correct, reason = False, "column_count_mismatch"
     elif ordered:
-        correct = all(_same_row(x, y, strict_columns, abs_tol, rel_tol)
-                      for x, y in zip(expected, actual))
+        correct = all(_same_row(x, y, strict_columns, abs_tol, rel_tol) for x, y in zip(expected, actual))
         reason = "rows_match" if correct else "row_values_mismatch"
     else:
         correct = _unordered_match(expected, actual, strict_columns, abs_tol, rel_tol)

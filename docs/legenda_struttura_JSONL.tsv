@@ -1,5 +1,0 @@
-﻿Campo nel JSONL	Significato
-timestamp	Data e ora UTC in formato ISO 8601, relativa all’evento.
-run_id	UUID che identifica la singola esecuzione.
-event_type	Codice evento; consultare legenda_audit_eventi.tsv.
-data	Oggetto JSON con informazioni specifiche dell’evento (allowed, reason, sql, ecc.); nel CSV è espanso in colonne più data_json.
