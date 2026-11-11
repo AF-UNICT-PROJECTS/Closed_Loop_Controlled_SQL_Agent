@@ -17,3 +17,6 @@ PyYAML>=6,<7
 python-dotenv>=1,<2
 pydantic>=2,<3
 pytest>=8,<9
+
+
+
