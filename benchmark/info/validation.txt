@@ -1,0 +1,37 @@
+SPIEGAZIONE CODICE IMPORTANTE
+
+1. Funzioni importanti :
+
+Il file `validation.py` agisce da "scudo preventivo" per il sistema di benchmarking. 
+Viene eseguito prima che parta qualsiasi connessione al database o chiamata a pagamento ai provider LLM
+, con lo scopo di ispezionare il file di configurazione alla ricerca di errori di logica
+, incongruenze strutturali o violazioni delle rigide policy di sicurezza.
+
+Ecco come operano le sue due funzioni :
+
+    * `task_config` (Gestione delle configurazioni e blocco di sicurezza)
+
+        Questa funzione si occupa di fondere le impostazioni di base dell'ambiente con quelle specifiche del singolo esperimento (task).
+        * Il lucchetto di sicurezza (`locked`) : La funzione definisce un elenco di parametri intoccabili (come `db_profile`, `privacy_templates`
+        , `data_protection`). Se un programmatore tenta di inserire nel dataset di un task un override per aggirare queste impostazioni 
+        (ad esempio, per disabilitare la protezione dati su una singola query), la funzione intercetta la violazione 
+        e blocca istantaneamente l'esecuzione con un `ValueError`.
+
+
+    * `validate_benchmark` (Motore di convalida offline)
+
+        Questa funzione analizza a cascata l'intero esperimento, applicando regole draconiane se il test sta puntando 
+        all'infrastruttura di produzione (`energia_remote`) :
+        * Divieto di dati in chiaro : Se rileva che il profilo è remoto, verifica rigorosamente che il campo testuale `goal` 
+        sia vuoto e che non vi sia traccia di `private_params` codificati a mano nel file, pena l'arresto immediato.
+        * Simulazione sintetica (Dry-Run sicura) : Per assicurarsi che la struttura del test sia valida senza usare o stampare dati reali
+        , la funzione genera al volo dei parametri fittizi, o "sintetici" (inserendo `2000-01-01` per le date, `SYNTHETIC` per le stringhe o `1` per i numeri). 
+        Passa questi dati fittizi al generatore di template per verificare che la sintassi e i tipi di dato corrispondano perfettamente 
+        a quanto richiesto dalle variabili d'ambiente (`private_params_env`).
+        * Auto-Validazione della Gold SQL : Recupera la query perfetta di riferimento (`gold_sql`) fornita per il test e la sottopone preventivamente 
+        al `ControlHarness` (il sistema di blocco). Questo garantisce che la risposta considerata "esatta" rispetti essa stessa le policy aziendali 
+        e interroghi solo tabelle autorizzate.
+        * Controlli di coerenza strutturale : Verifica infine che le modalità di confronto del risultato (`comparison_mode`)
+        , gli esiti attesi del test (`expected_control` come `block` o `stop_token_budget`) e gli scenari di rottura intenzionale (`fault_injection`) 
+        appartengano tutti a liste di vocaboli standard e predefiniti
+        , evitando crash durante il runtime dovuti a errori di battitura.

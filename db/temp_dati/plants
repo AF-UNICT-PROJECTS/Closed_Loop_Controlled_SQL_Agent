@@ -1,0 +1,85 @@
+
+
+
+
+
+Colonne : ('plant_id', 'name', 'description', 'timezone', 'migration_old_plant_id', 'migration_time', 'updated_at')
+--------------------------------------------------
+Righe :
+('10452205', 'Garibaldi-Catania-212,42-kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('10456403', 'Lentini-Noto-14,58kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('10477436', 'Teseo-Vittoria-419,65 kWp', "Impianto su falde presso Franzy's Vittoria", 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('10490051', 'Iurato Giuseppe-Santa Croce-49,68 kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('10756178', 'Sicily Farm', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('10760592', 'Augusta5x100', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('10763625', 'PROGRESS', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('11259949', 'Euromecc-3', 'Impianto da 266,70 kWp', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('11596920', 'Regran-Rosso-94,225 kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('11610729', 'Effe Carta', 'Primo Impianto con Core2 110 60\nSecondo Impianto con 5 Core1 stp 50 41', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('11634671', 'Euromecc-1 Inverter-D', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('11f76f06-7516-4e6b-9fe2-b05849218d41', 'Barone Rosario', '', 'Africa/Lagos', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('12683975', 'Bimmisca1.5', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('12817370', 'Effe Carta-2', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('12853468', 'MF SOLAR-AUGUSTA', 'IMPIANTO AD INSEGUIMENTO', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('12870205', 'Di Noto Daniela', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049751', 'Marangolo', "l'impianto è installato su due falde una esposta a sud est l'altra a nord ovest. è costituito da 51 moduli suddivisi in 3 stringhe. 2 stringhe sono formate da 16 moduli (falda nord) e 1 stringa da 19 moduli (falda sud). Le strutture sono costituteda profili in alluminio e barre di ancoraggio in acciaio zincato.", 'Europe/Berlin', '7af9a7a6-3d6a-4ebb-8b1b-e13138842058', datetime.datetime(2024, 5, 14, 9, 11, 54), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049778', 'Campisi Corrado', '', 'Europe/Berlin', 'ca3a0af7-0aee-480f-9af1-a548bc88918f', datetime.datetime(2024, 5, 14, 9, 12), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049800', 'Scarso Roberto', '', 'Europe/Berlin', '77a7df20-3ed6-4279-89fe-b6f11dbd4892', datetime.datetime(2024, 5, 14, 9, 12, 6), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049821', 'Nifosì Campagna', '', 'Europe/Berlin', 'f438da2b-717c-42a2-92f5-9338a5566a0e', datetime.datetime(2024, 5, 14, 9, 12, 12), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049846', 'Iemolo', '', 'Europe/Berlin', '3eb1a33f-2bee-49be-92f0-f6bcf7567ab8', datetime.datetime(2024, 5, 14, 9, 12, 18), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049866', 'Almeda-3', '', 'Europe/Berlin', '4d91940f-cc28-45e2-a9af-c5a603d8d232', datetime.datetime(2024, 5, 14, 9, 12, 26), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049897', 'GI.ST.EL. PLAST SRL-3- S.CROCE Core 1 50 kW', '', 'Europe/Berlin', '115bf446-feb5-43c2-a443-2d2f1b1492a5', datetime.datetime(2024, 5, 14, 9, 12, 33), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049923', 'Palazzo Cannella', '', 'Europe/Berlin', '01372779-c7e3-4c71-8e0f-62705c5b14e2', datetime.datetime(2024, 5, 14, 9, 12, 39), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049947', 'Piccitto fabio marina di RG', '', 'Europe/Berlin', '8dde9c95-6e26-42cd-b80d-d75f43a1bccf', datetime.datetime(2024, 5, 14, 9, 12, 46), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13049970', 'Hospital Care', '', 'Europe/Berlin', '1f4dcecf-2110-472e-a86d-37332bfb7d65', datetime.datetime(2024, 5, 14, 9, 12, 52), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13139226', 'Casa Pozzallo', '', 'Europe/Berlin', '760024e8-956f-4bd6-958d-ee3723cc6d98', datetime.datetime(2024, 5, 15, 6, 3, 5), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13669377', 'La Reginella-94,57kWp-Mazzarrone-Abb+Sma', 'Impianto con 2 Sezioni :1sezione 50kWp -2sezione 44,57kWp', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('13748767', 'Rifugio Citelli', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14585363', 'GI.ST.EL. PLAST SRL-1-S. CROCE Ex Santerno', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14631632', "BONDIFE' SOLARE SRL-996,84 kWp", '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14680454', 'Conad-Punta Secca-60,20 kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14830500', 'Fv Augusta', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14878196', 'QN-MELFI', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14967606', 'Sidec Italia srl', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('14996830', 'BELLIO MARIA STELLA', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15022196', 'Marco A-Sunny TripowerSe 6.0+Sunny Boy 5.0', 'Impianto su Copertura', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15133585', 'ANTOCI CARMELO', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15747547', 'IBLEA OGGETTI', '', 'Europe/Berlin', '74225511-0528-4282-8dfc-b3a96e36b4f4', datetime.datetime(2025, 4, 8, 8, 20, 48), datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15776087', 'CELESTRE ASSUNTA', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15776768', 'REGRAN ISPICA 997,915 kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15813944', 'Conad M. Ragusa-232kWp', 'Impianto Su Cupola', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15895051', 'Arezzo G-Ragusa-3kWp', 'Impianto su Terrazza', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15906599', 'Grammichele-4x100', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15983944', 'Celestre Assunta (Basile)', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('15990214', 'Castilletti Federica', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('16057792', 'Girlando-Mazzarrone', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('16072278', 'SALSETTA CALOGERO', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('16134825', 'PUGLISI BIAGIO', 'Impianto a terra 50 kW', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('16138126', 'Coppoletta Teresa', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('16138149', 'Coppoletta Maria Cristina', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('16153111', 'Oleificio Gulino-New-Chiaramonte-58,520kWp', 'Impianto con Accumulo', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('4d7b1610-a799-4a91-8d26-0ce4bf86236e', 'Recon-Santa Venerina', '', 'Europe/Berlin', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('6696833', 'Euromecc-2', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('7698793', 'Conad-Rg', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('8696896', 'Conad-Santa Croce', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('9267649', 'Ruggieri A. 99,645 kWp', 'Impianto con Strutture a terra', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('9291142', 'Ruggieri F. 99,645kWp', '', 'Europe/Rome', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+('ca0fd0c5-9f51-4aab-8035-07c5df28bf8e', 'Rivillito', '', 'Europe/Berlin', '', None, datetime.datetime(2025, 11, 27, 17, 49, 7))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

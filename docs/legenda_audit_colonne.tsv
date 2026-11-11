@@ -1,0 +1,42 @@
+﻿Colonna	Significato
+timestamp	Timestamp dell’evento in ISO 8601 UTC; proviene dalla radice del JSONL.
+run_id	Identificativo della run, comune al CSV benchmark per collegare gli eventi.
+event_type	Codice evento emesso dal logger; consultare la legenda eventi.
+goal	Obiettivo in linguaggio naturale, presente nell’evento RUN_STARTED.
+model	Nome reale del modello nella run o nella generazione SQL.
+phase	Fase del controllo budget (before_generate_or_retry, after_generate).
+status	Esito del controllo (CONTINUE/STOP_...) o stato terminale in RUN_FINISHED.
+iteration	Numero progressivo della generazione nella singola SQL_GENERATED.
+iterations	Numero complessivo di iterazioni già effettuate o riepilogate.
+max_iterations	Numero massimo di iterazioni consentite.
+sql	SQL candidata o SQL avviata sul DB; campo valorizzato solo in alcuni eventi.
+input_tokens	Token di input della singola generazione SQL.
+output_tokens	Token di output della singola generazione SQL.
+latency_seconds	Durata della singola generazione LLM, in secondi.
+tokens_used	Token cumulativi usati al momento del BUDGET_CHECK.
+max_total_tokens	Limite cumulativo di token applicato al task.
+allowed	Verdetto booleano del Harness: True permette la SELECT, False la blocca.
+category	Codice della decisione Harness: allow, syntax_error, scope_violation, operation_not_allowed, policy_violation.
+repairable	True se il Harness ritiene correggibile la violazione; non garantisce un Repair effettivo.
+reason	Motivo della decisione Harness, del controllo STOP o della valutazione saltata; dipende dall’evento.
+rows	Numero righe restituite dall’ultimo tentativo DB; in caso di errore normalmente 0.
+duration_seconds	Durata del singolo tentativo DB in secondi.
+error	Messaggio di errore della singola chiamata DB; vuoto se assente.
+retryable	True se errore DB classificato transitorio/ritentabile; False negli altri casi.
+summary	Metadati ClickHouse restituiti dall’adapter, serializzati in JSON se strutturati.
+feedback	Testo di correzione fornito all’agente durante Reflection/Repair.
+repair_count	Numero di richieste di Repair raggiunto nell’evento.
+retry_count	Numero di richieste di Retry raggiunto nell’evento.
+correct	Vero/Falso del confronto Expected Result vs Actual Result.
+goal_fidelity	Metrica binaria corrente: 1.0 risultato corretto, 0.0 errato.
+comparison_mode	Modalità di confronto adottata dall’Evaluator.
+comparison_reason	Codice esito confronto: rows_match, row_count_mismatch, column_count_mismatch, row_values_mismatch.
+expected_count	Numero di righe del risultato atteso.
+actual_count	Numero di righe del risultato effettivo.
+expected_columns	Elenco delle colonne della Gold SQL (JSON in una cella CSV).
+actual_columns	Elenco delle colonne della Candidate SQL (JSON in una cella CSV).
+repairs	Conteggio cumulativo Repair riepilogato alla fine della run.
+retries	Conteggio cumulativo Retry riepilogato alla fine della run.
+total_tokens	Totale token input + output della run al momento della chiusura.
+total_elapsed_seconds	Durata totale della run registrata in RUN_FINISHED, in secondi.
+data_json	Payload data originale completo serializzato come JSON, preserva anche chiavi non note.

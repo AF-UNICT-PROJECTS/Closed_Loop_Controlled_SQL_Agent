@@ -1,0 +1,63 @@
+SPIEGAZIONE CODICE IMPORTANTE
+
+1. Questo codice implementa un sistema di logging orientato alla sicurezza informatica 
+e alla conformità per la protezione dei dati nel file `audit.jsonl`.
+
+    Le funzionalità tecniche e le logiche introdotte in questa classe sono suddivise in cinque meccanismi specifici :
+
+        * Whitelist dei Metadati (`_SAFE_KEYS`) : Il codice definisce un set immutabile (`frozenset`) di chiavi esplicitamente consentite. 
+        Queste chiavi rappresentano esclusivamente metriche operative e di stato (es. `tokens_used`, `duration_seconds`, `iteration`, `status`). 
+        Qualsiasi altra chiave passata alla funzione di log non presente in questa lista viene classificata dal sistema come potenziale veicolo di dati sensibili.
+        
+        * Mascheramento dei Dati (Funzione `_scrub`) : Se la classe è inizializzata in modalità `metadata_only=True`, il metodo `_scrub` analizza il dizionario dei dati in ingresso. 
+        Se una chiave è nella whitelist e contiene un tipo di dato primitivo, il valore viene registrato in chiaro. 
+        Se la chiave non è nella whitelist (ad esempio il testo di una query SQL scartata, il prompt grezzo dell'utente o un errore nativo del database)
+        , il sistema elimina il contenuto originale e scrive la stringa fissa `"[OMESSO]"`.
+        
+        * Tracciamento Crittografico (HMAC) : Durante il processo di mascheramento, se il server ha caricato la variabile d'ambiente `AUDIT_HMAC_KEY`
+        , il codice recupera il dato sensibile appena omesso, ne calcola l'impronta HMAC-SHA256 usando la chiave segreta 
+        e aggiunge il risultato al log creando una nuova chiave con il suffisso `_hmac` (es. `query_hmac`). 
+        Questo costrutto permette agli amministratori di verificare in un secondo momento 
+        se una specifica stringa è transitata nel sistema calcolandone l'hash offline per un confronto
+        , garantendo che il testo in chiaro non venga mai memorizzato sul disco.
+        
+        * Gestione della Concorrenza (`Lock`) : L'uso dell'oggetto `self._lock` all'interno del metodo `emit` 
+        assicura la mutua esclusione dei thread durante la scrittura sul file fisico. 
+        Questo componente previene la corruzione strutturale del file JSONL nel caso in cui richieste multiple parallele tentino di registrare un evento 
+        nello stesso esatto millisecondo.
+        
+        * Monitoraggio delle Prestazioni di I/O : Il metodo `emit` misura il tempo di esecuzione (`time.perf_counter()`) necessario per aprire il file
+        , scrivere la singola riga e chiudere il descrittore. Se l'operazione di input/output sul disco impiega più di 0.5 secondi
+        , il codice stampa un avviso diagnostico `[AUDIT_SLOW]`, segnalando ai sistemisti un potenziale problema di latenza nell'infrastruttura di archiviazione.
+
+
+2. Meccanismo del "Fingerprint HMAC" ... attualmente non implementato :
+
+    In ambito di sicurezza informatica e crittografia, un fingerprint HMAC (Hash-based Message Authentication Code) 
+    è una sorta di "sigillo digitale" inalterabile applicato a un blocco di dati.
+
+    La frase si riferisce a una misura di sicurezza software che esegue queste specifiche operazioni :
+
+        * Creazione dell'impronta (Fingerprint) : Trasforma un dato (es. un testo, un log o un ID utente) in una stringa alfanumerica incomprensibile (l'impronta). A differenza della cifratura classica, questa operazione è a senso unico (non si può decodificare per tornare al dato originale), ma lo stesso dato di partenza produrrà sempre la stessa identica impronta.
+        * Autenticazione crittografica (HMAC) : Per calcolare questa impronta, l'algoritmo combina i dati con una "password" crittografica segreta. Questo garantisce che nessuno possa falsificare o ricreare l'impronta senza possedere la chiave esatta.
+        * Lettura sicura (Chiave da ambiente) : La password segreta non viene mai scritta direttamente nel codice sorgente (una pratica pericolosa chiamata *hardcoding*). Viene invece iniettata in modo sicuro dal sistema operativo del server tramite le "variabili d'ambiente" al momento dell'avvio.
+
+    All'interno del tuo progetto di agente SQL aziendale, questa funzionalità ("facoltativa" perché va abilitata) 
+    viene tipicamente impiegata in due scenari di difesa :
+
+        1. Pseudonimizzazione (Protezione Privacy/DLP) : Se l'agente deve per forza maneggiare un dato sensibile 
+        (es. un indirizzo email) per eseguire un filtro `WHERE`, la funzione lo maschera tramutandolo in un HMAC. 
+        L'LLM vedrà e userà solo una stringa incomprensibile come `A7X9B2...`
+        , proteggendo l'identità dell'utente ma permettendo al database di eseguire comunque la ricerca esatta.
+        
+        NB : serve che nel DB nelle colonne sensibili ci sia il valore HMAC precalcolato invece del dato in chiaro.
+        
+        2. Anti-Manomissione dei Log di Audit : Ogni volta che l'Harness registra un evento sensibile nel file `audit.jsonl`
+        , vi appone accanto questo sigillo HMAC. Se un utente malintenzionato o un malware riuscisse 
+        a modificare a posteriori il file di testo per cancellare le prove di un'azione non autorizzata
+        , la firma HMAC calcolata non corrisponderebbe più al testo alterato, facendo scattare immediatamente un allarme di manomissione.
+
+        NB : in pratica aggiungiamo un campo HMAC alla riga di log calcolato sui dati della riga + segreto,
+        se verrà manipolata malevolmente la riga di log potremo accorgercene.
+
+

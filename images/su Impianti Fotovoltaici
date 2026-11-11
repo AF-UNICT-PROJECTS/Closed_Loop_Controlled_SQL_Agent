@@ -1,0 +1,341 @@
+
+
+### A. Struttura semplificata di un impianto fotovoltaico
+
+Un impianto fotovoltaico contiene generalmente :
+
+	1. Pannelli fotovoltaici : trasformano la luce solare in energia elettrica.
+	2. Stringhe fotovoltaiche : gruppi di pannelli collegati elettricamente.
+	3. Inverter : converte l'energia prodotta dai pannelli.
+	4. Sistema elettrico di uscita : distribuisce l'energia agli utilizzatori o alla rete.
+	5. Sensori : misurano condizioni ambientali e grandezze elettriche.
+
+Il percorso dell'energia è questo :
+
+	Pannelli fotovoltaici
+		|
+		| Corrente continua (DC)
+		v
+	      Inverter
+		|
+		| Corrente alternata (AC)
+		v
+	   Rete elettrica
+
+### B. Cos'è un inverter ?
+
+L'inverter è uno dei componenti principali dell'impianto.
+
+I pannelli fotovoltaici producono corrente continua (DC - Direct Current).
+
+La rete elettrica, invece, utilizza corrente alternata (AC - Alternating Current).
+
+L'inverter esegue proprio questa conversione :
+
+	DC -> AC
+
+Inoltre, gli inverter moderni possono regolare il funzionamento dei pannelli 
+per ottenere la massima potenza disponibile e monitorare diverse grandezze elettriche.
+
+
+### C. Cosa sono le fasi A, B e C ?
+
+Negli impianti elettrici trifase vengono utilizzate tre fasi, comunemente chiamate :
+
+	- Fase A.
+	- Fase B.
+	- Fase C.
+
+Le tre fasi trasportano energia elettrica alternata con tensioni sfasate di 120 gradi.
+
+Un inverter trifase genera quindi tre segnali elettrici coordinati, che possono alimentare la rete.
+
+Attenzione, però, a una distinzione fondamentale per il nostro database :
+
+Le lettere A, B e C delle metriche AC non hanno necessariamente lo stesso significato delle lettere A, B e C delle metriche DC.
+
+Vediamo perché.
+
+## 4. Significato delle metriche del database
+
+	### A. Metriche della corrente alternata (AC)
+
+	Sono grandezze generalmente misurate all'uscita dell'inverter.
+
+	| Metrica         | Significato                     | Unità |
+	| --------------- | ------------------------------- | ----- |
+	| `activePower`   | Potenza attiva                  | W     |
+	| `apparentPower` | Potenza apparente               | VA    |
+	| `currentPhaseA` | Corrente elettrica sulla fase A | A     |
+	| `currentPhaseB` | Corrente elettrica sulla fase B | A     |
+	| `currentPhaseC` | Corrente elettrica sulla fase C | A     |
+	| `voltagePhaseA` | Tensione elettrica della fase A | V     |
+	| `voltagePhaseB` | Tensione elettrica della fase B | V     |
+	| `voltagePhaseC` | Tensione elettrica della fase C | V     |
+
+	I nomi riportati rappresentano le grandezze che mi hai indicato; 
+	il significato esatto di ciascun campo andrà confermato con la documentazione dei dispositivi.
+
+	### Potenza attiva
+
+	È la potenza elettrica realmente trasferita o utilizzata.
+
+	Si misura in watt (`W`).
+
+	Per esempio :
+
+		activePower = 5000 W
+
+	Significa che, in quell'istante, l'inverter sta erogando circa 5 kW di potenza attiva.
+
+	### Potenza apparente
+
+	La potenza apparente tiene conto della tensione e della corrente efficaci.
+
+	Si misura in voltampere (`VA`).
+
+	Nel caso generale di corrente alternata, può essere superiore alla potenza attiva.
+
+	Il rapporto tra potenza attiva e apparente prende il nome di fattore di potenza :
+
+		PF = P/S
+
+	Dove :
+
+		- P è la potenza attiva.
+		- S è la potenza apparente.
+
+	Ad esempio :
+
+		Potenza attiva    = 4500 W
+		Potenza apparente = 5000 VA
+
+		Fattore di potenza = 0.9
+
+	Queste grandezze sono importanti per valutare il comportamento elettrico dell'inverter e la sua interazione con la rete.
+
+	### CurrentPhase e VoltagePhase
+
+	Queste metriche descrivono le condizioni elettriche delle tre fasi AC.
+
+	Per esempio :
+
+		currentPhaseA = 10 A
+		currentPhaseB = 10 A
+		currentPhaseC = 10 A
+
+	Le correnti sulle tre fasi sono uguali.
+
+	Se invece abbiamo :
+
+		currentPhaseA = 10 A
+		currentPhaseB = 7 A
+		currentPhaseC = 12 A
+
+	Le 3 correnti risultano differenti.
+
+	Analogamente, le metriche `voltagePhaseA/B/C` misurano le tensioni delle fasi.
+
+	Il tipo preciso di tensione misurata, per esempio fase-neutro, dipende dal dispositivo.
+
+	### B. Metriche della corrente continua (DC)
+
+	Queste grandezze sono generalmente misurate agli ingressi dell'inverter, cioè sul lato collegato ai pannelli.
+
+	| Metrica           | Significato                       | Unità |
+	| ----------------- | --------------------------------- | ----- |
+	| `dcCurrentInputA` | Corrente continua sull'ingresso A | A     |
+	| `dcCurrentInputB` | Corrente continua sull'ingresso B | A     |
+	| `dcCurrentInputC` | Corrente continua sull'ingresso C | A     |
+	| `dcPowerInputA`   | Potenza continua sull'ingresso A  | W     |
+	| `dcPowerInputB`   | Potenza continua sull'ingresso B  | W     |
+	| `dcPowerInputC`   | Potenza continua sull'ingresso C  | W     |
+
+	Qui A, B e C indicano probabilmente ingressi DC distinti dell'inverter, non le tre fasi elettriche.
+
+	Infatti, diversi inverter fotovoltaici possiedono più ingressi DC, eventualmente associati a differenti stringhe e sistemi MPPT
+	, che cercano il punto di funzionamento a massima potenza.
+
+	Per esempio, un inverter potrebbe avere :
+
+		Ingresso DC A -> Stringa di pannelli 1
+		Ingresso DC B -> Stringa di pannelli 2
+		Ingresso DC C -> Stringa di pannelli 3
+
+	Non tutti gli inverter hanno necessariamente tre ingressi.
+
+	### DC Current Input
+
+	Indica la corrente continua ricevuta dall'inverter attraverso uno specifico ingresso.
+
+	Esempio :
+
+		dcCurrentInputA = 8 A
+
+	Significa che sull'ingresso A circolano 8 ampere.
+
+	### DC Power Input
+
+	Indica la potenza elettrica continua ricevuta da uno specifico ingresso.
+
+	Esempio :
+
+		dcPowerInputA = 3000 W
+
+	Significa che l'ingresso A sta ricevendo circa 3 kW di potenza dai pannelli.
+
+	In corrente continua vale la relazione :
+
+		P_DC = V_DC x I_DC
+
+	Quindi, conoscendo tensione e corrente, possiamo calcolare la potenza.
+
+## 5. Perché queste metriche sono interessanti ?
+
+	Perché consentono di studiare il comportamento degli impianti fotovoltaici.
+
+	Per esempio, attraverso le query al database possiamo :
+
+		1. Analizzare la produzione : osservare come varia la potenza durante il giorno.
+		2. Confrontare gli inverter : identificare differenze di produzione fra dispositivi.
+		3. Analizzare gli ingressi DC : confrontare le stringhe di pannelli collegate allo stesso inverter.
+		4. Valutare il funzionamento elettrico : osservare correnti e tensioni sulle tre fasi.
+		5. Individuare anomalie : rilevare valori inattesi o variazioni anomale delle metriche.
+
+	Questi sono anche ottimi esempi per il nostro futuro benchmark NL -> SQL.
+
+	Ad esempio, potremo chiedere all'agente :
+
+		> Calcola la potenza attiva media di un inverter in un determinato intervallo temporale.
+
+	Oppure :
+
+		> Confronta la potenza continua media degli ingressi A e B di un inverter.
+
+	Gli identificativi dell'impianto e del dispositivo verrebbero gestiti tramite parametri riservati
+	, rispettando la policy privacy dello STEP 1.1.
+
+
+SCHEMA 1
+
+
+	[ STAZIONE METEO ]
+	  |-- Metriche : Irraggiamento (W/m2), Temperatura ambiente (°C), Vento (m/s)
+	  |
+	  v
+	[ CAMPO FOTOVOLTAICO ]
+	  |-- Stringa 1 (Pannelli collegati in serie)
+	  |-- Stringa N (Pannelli collegati in serie)
+	  |
+	  |--- FLUSSO LATO CORRENTE CONTINUA (DC) -----------------------
+	  |    Metriche misurate (per singola stringa o per campo) :
+	  |    - V_DC : Tensione continua (Volt)
+	  |    - I_DC : Corrente continua erogata (Ampere)
+	  |    - P_DC : Potenza continua generata (Watt)
+	  |
+	  v
+	[ QUADRO ELETTRICO DC ]
+	  |-- Componenti : Fusibili di stringa, scaricatori di sovratensione, sezionatori
+	  |
+	  v
+	[ INVERTER FOTOVOLTAICO ]
+	  |-- Modulo MPPT : Ottimizza e traccia i valori V_DC e I_DC
+	  |-- Modulo di Conversione : Trasforma la corrente da DC ad AC
+	  |
+	  |--- FLUSSO LATO CORRENTE ALTERNATA (AC) ----------------------
+	  |    Metriche misurate (fase singola o trifase) :
+	  |    - V_AC : Tensione alternata di rete (Volt)
+	  |    - I_AC : Corrente alternata immessa (Ampere)
+	  |    - P_attiva (P_AC) : Potenza reale utile (Watt)
+	  |    - P_apparente : Potenza apparente totale (VA)
+	  |    - Frequenza : Frequenza di rete (Hz)
+	  |    - Cos(phi) : Fattore di potenza
+	  |
+	  v
+	[ QUADRO ELETTRICO AC / CONTATORE DI PRODUZIONE ]
+	  |-- Metriche : Energia immessa e prelevata (kWh)
+	  |
+	  v
+	[ RETE ELETTRICA NAZIONALE / CARICHI LOCALI ]
+
+
+
+SCHEMA 2
+
+	[ STAZIONE METEO ]
+	  |-- (Irraggiamento,Temperatura_Ambiente,Temperatura_Pannello)
+
+	[ CAMPO FOTOVOLTAICO ]
+
+	  Stringa 1 (10 pannelli in serie) ---> (V_DC1,I_DC1,P_DC1) --+
+								      |---> [ INVERTER 1 ]
+	  Stringa 2 (10 pannelli in serie) ---> (V_DC2,I_DC2,P_DC2) --+       |-- MPPT 1 : Ottimizza Stringa 1 e 2
+									      |-- MPPT 2 : Ottimizza Stringa 3
+	  Stringa 3 (10 pannelli in serie) ---> (V_DC3,I_DC3,P_DC3) --------> |
+									      |
+									      +-- Uscita AC (V_AC1,I_AC1,P_AC1) --+
+														  |
+														  |
+	  Stringa 4 (10 pannelli in serie) ---> (V_DC4,I_DC4,P_DC4) --+                                           |
+								      |---> [ INVERTER 2 ]                        |---> [ QUADRO ELETTRICO AC ]
+	  Stringa 5 (10 pannelli in serie) ---> (V_DC5,I_DC5,P_DC5) --+       |-- MPPT 1 : Ottimizza Stringa 4 e 5|       |-- Contatore
+									      |                                   |       |-- (P_attiva_totale,
+									      +-- Uscita AC (V_AC2,I_AC2,P_AC2) --+       |    P_apparente_totale)
+
+
+FORMULE FONDAMENTALI
+
+	"Formule Elettriche Fondamentali"
+
+	Ecco le relazioni matematiche tra le metriche misurate, formattate per l'implementazione nei calcoli del database :
+
+		| Grandezza Elettrica | Formula | Descrizione |
+		| --- | --- | --- |
+		| Potenza Continua (DC) | P_DC = V_DC * I_DC | Potenza lorda generata dalle stringhe. |
+		| Potenza Attiva (AC) Monofase | P_attiva = V_AC * I_AC * cos(phi) | Potenza reale convertita dall'inverter in rete monofase. |
+		| Potenza Attiva (AC) Trifase | P_attiva = v3 * V_AC * I_AC * cos(phi) | Potenza reale convertita in sistemi trifase industriali. |
+		| Potenza Apparente (AC) Trifase | P_apparente = v3 * V_AC * I_AC | Potenza totale gestita dai circuiti in uscita. |
+		| Efficienza Inverter | ? = (P_attiva / P_DC) * 100 | Percentuale di conversione utile netta. |
+		| Fattore di Potenza | cos(phi) = P_attiva / P_apparente | Misura dello sfasamento tra tensione e corrente. |
+
+NOTE
+
+	0. Cosa è un MPPT" : MPPT (Maximum Power Point Tracking) è un circuito elettronico integrato nell'inverter 
+	che ha lo scopo di massimizzare l'estrazione di potenza dai pannelli solari. 
+	Le prestazioni di un pannello fotovoltaico variano costantemente in base all'irraggiamento solare 
+	e alla temperatura dei moduli. L'MPPT campiona continuamente la tensione (V_DC) 
+	e la corrente (I_DC) in uscita dalle stringhe e regola istantaneamente il carico elettrico 
+	per far lavorare i moduli esattamente nel punto della curva caratteristica in cui il prodotto V x I (la potenza) 
+	raggiunge il valore massimo possibile in quell'esatto istante.
+
+	1. Dati della stazione meteo : La tua intuizione è corretta. L'inverter in sé non utilizza i dati meteorologici 
+	per eseguire la conversione da corrente continua ad alternata. Le misurazioni ambientali vengono raccolte 
+	dal datalogger e archiviate nel database per calcolare il Performance Ratio(PR). 
+	Questa formula confronta l'energia teorica attesa(basata sull'irraggiamento solare effettivo 
+	e sulla temperatura dei moduli) con l'energia realmente prodotta dall'impianto
+	, consentendo di rilevare tempestivamente cali di rendimento, sporcizia sui pannelli o guasti hardware.
+
+	2. Trasformatore di rete : Il trasformatore riceve la corrente alternata in Bassa Tensione 
+	in uscita dall'inverter(tipicamente a 400 V) e la innalza a livelli di Media o Alta Tensione(ad esempio 15.000 V o 20.000 V).
+	Questa elevazione è necessaria per immettere l'energia nella rete di distribuzione nazionale
+	, poiché permette di trasportare la potenza su lunghe distanze riducendo al minimo le perdite elettriche lungo i cavi.
+
+	3. Rapporto stringhe e inverter : Il rapporto non è 1:1. Negli impianti commerciali e industriali
+	, un singolo inverter di stringa centralizza e gestisce contemporaneamente molteplici stringhe di pannelli. 
+	Come si può osservare nei collegamenti dell'immagine 1, l'inverter è dotato di più circuiti MPPT indipendenti
+	, ciascuno dei quali può accogliere una o più stringhe in parallelo. L'inverter somma tutta la potenza continua 
+	in ingresso per fornire un'unica uscita in corrente alternata. Un rapporto 1:1 esiste esclusivamente 
+	in specifiche installazioni residenziali che impiegano i "microinverter"(piccoli convertitori installati sul retro 
+	di ogni singolo pannello).
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,37 @@
+SPIEGAZIONE CODICE IMPORTANTE
+
+1. Info generali
+
+Questo nuovo componente Python introduce il concetto di Privacy by Design all'interno dell'Agent Harness
+, implementando un registro rigoroso per le richieste e un "caveau" temporaneo per i dati sensibili. 
+L'obiettivo principale è impedire che informazioni private (come nomi, email o date) vengano accidentalmente inviate all'LLM
+, memorizzate nello stato dell'agente (`AgentState`) o registrate in chiaro nei file di audit.
+
+La logica del codice è divisa in due classi principali:
+
+* `PrivateRequestRegistry` (Registro delle Richieste):
+
+	Questa classe sostituisce l'input testuale libero con un sistema a template (es. "Cerca utente per email: {email:String}").
+
+	* Validazione Template: Il metodo `prepare` controlla che il template scelto sia presente nel catalogo approvato (`privacy_templates`).
+	* Coerenza Segnaposto: Verifica che i segnaposto nel testo del template (es. `{email:String}`) corrispondano esattamente ai parametri attesi
+	, senza duplicati o formati errati.
+	* Type Checking e Limiti: Invece di accettare qualsiasi dato, il sistema convalida rigorosamente il tipo e i limiti di ogni parametro fornito. 
+	Ad esempio, si assicura che un `UInt32` sia un numero intero positivo entro il limite dei 32 bit, che un `Float64` sia un numero finito e che una `String` non superi i 512 caratteri. Se una regola viene infranta, la richiesta viene respinta con un errore generico (`PrivateRequestRejected`), senza mai rivelare il valore incriminato.
+	* Risultato Sicuro: Restituisce un oggetto `ApprovedRequest` che contiene il testo del template (da inviare in sicurezza all'LLM) 
+	e i parametri isolati e validati (da mantenere segreti).
+
+* `PrivateParameterVault` (Caveau dei Parametri):
+
+	Questa classe agisce come una memoria temporanea sicura (in-memory) durante l'esecuzione dell'agente.
+
+	* Isolamento: I parametri validati dal registro non vengono mai uniti al testo della richiesta (`safe_goal`) inviata all'LLM. 
+	Vengono invece depositati in questo "caveau" tramite il metodo `put`, associati all'identificativo univoco della sessione (`run_id`).
+	* Accesso Thread-Safe: L'uso di un `Lock` (`self._lock`) garantisce che, anche in caso di richieste multiple parallele
+	, i parametri non vengano mai mescolati o sovrascritti accidentalmente.
+	* Pulizia (Evasione Segreti): Alla fine del ciclo di vita della richiesta, il metodo `clear` elimina definitivamente i dati sensibili dalla memoria
+	, assicurando che non vengano serializzati nei log di sistema o nello stato dell'agente.
+
+In sintesi, questo componente separa il "cosa si vuole cercare" (che va all'LLM) 
+dal "valore esatto da cercare" (che rimane nel vault e viene inviato direttamente 
+e in modo sicuro al database ClickHouse al momento dell'esecuzione della query).

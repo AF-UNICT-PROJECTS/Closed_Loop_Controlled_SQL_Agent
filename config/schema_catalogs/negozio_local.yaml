@@ -1,0 +1,30 @@
+# 30102026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server
+
+# Catalogo approvato per il DB dimostrativo. Non contiene record.
+database: negozio
+tables:
+  prodotti:
+    keywords: [prodotto, prodotti, prezzo, prezzi, magazzino, articolo, articoli]
+    columns:
+      id_prodotto: UInt32
+      nome: String
+      quantita_magazzino: Int32
+      prezzo: Float32
+  clienti:
+    keywords: [cliente, clienti, acquisti, comprato, compratore]
+    columns:
+      id_cliente: UInt32
+      nome: String
+      cognome: String
+      email: String
+  ordini:
+    keywords: [ordine, ordini, ordinato, ordinati, acquistati, acquisto]
+    columns:
+      id_ordine: UInt32
+      id_cliente: UInt32
+      id_prodotto: UInt32
+      quantita_ordinata: Int32
+      data_ordine: Date
+relations:
+  - "ordini.id_cliente -> clienti.id_cliente"
+  - "ordini.id_prodotto -> prodotti.id_prodotto"

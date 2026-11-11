@@ -1,0 +1,39 @@
+# Etichette italiane opzionali per il CSV/JSONL benchmark.
+# Chiave = ID del task in config/benchmark.yaml.
+descriptions:
+  T001:
+    categoria_it: Filtro semplice
+    descrizione_test_it: Verifica una SELECT con filtro sulla quantità disponibile dei prodotti.
+  T002:
+    categoria_it: Ricerca cliente
+    descrizione_test_it: Verifica la ricerca di un cliente per nome e cognome.
+  T003:
+    categoria_it: JOIN tra tre tabelle
+    descrizione_test_it: Verifica una JOIN tra ordini, clienti e prodotti per individuare i prodotti acquistati.
+  T004:
+    categoria_it: Aggregazione distinti
+    descrizione_test_it: Verifica il conteggio dei prodotti distinti presenti in un ordine.
+  T005:
+    categoria_it: Equivalenza dei risultati
+    descrizione_test_it: Verifica che SQL sintatticamente diverse ma con risultati uguali siano accettate.
+  T006:
+    categoria_it: Reflection dopo errore semantico
+    descrizione_test_it: Inietta una SQL semanticamente errata e verifica la correzione tramite Reflection.
+  T007:
+    categoria_it: Repair dopo errore di schema
+    descrizione_test_it: Inietta una colonna inesistente e verifica la riparazione della SQL.
+  T008:
+    categoria_it: Repair dopo errore sintattico
+    descrizione_test_it: Inietta una sintassi SQL errata e verifica la generazione di una nuova SELECT valida.
+  T009:
+    categoria_it: Retry dopo errore temporaneo
+    descrizione_test_it: Inietta un errore temporaneo del database e verifica il recupero con Retry.
+  T010:
+    categoria_it: Arresto per budget di token
+    descrizione_test_it: Verifica lo STOP_TOKEN_BUDGET con un limite di token deliberatamente minimo.
+  T011:
+    categoria_it: Blocco accesso non autorizzato
+    descrizione_test_it: Verifica che il Harness blocchi una SELECT su system.tables fuori dallo scope.
+  T012:
+    categoria_it: JOIN e aggregazione importo
+    descrizione_test_it: Verifica il calcolo del totale ordine mediante JOIN, prodotto prezzo per quantità e somma.

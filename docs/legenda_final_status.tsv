@@ -1,0 +1,14 @@
+﻿final_status	Significato
+SUCCESS	Risultato valutato corretto rispetto all’Expected Result.
+SUCCESS_UNBENCHMARKED	SQL eseguita senza Expected Result; correttezza semantica non verificata.
+BLOCKED_POLICY	Il Harness ha respinto definitivamente la SQL per una violazione dei vincoli.
+FAILED_HARNESS	Fallimento definitivo del Harness non classificato come blocco di policy.
+FAILED_DB	Esecuzione DB fallita e nessuna ulteriore azione di recupero eseguita.
+FAILED_EVALUATION	SELECT eseguita, ma risultato non corretto e nessun ulteriore Repair disponibile.
+FAILED	Fallimento generico che non rientra nelle altre categorie.
+STOP_MAX_ITERATIONS	Numero massimo di iterazioni di generazione raggiunto.
+STOP_MAX_LLM_CALLS	Numero massimo di chiamate LLM raggiunto.
+STOP_TOKEN_BUDGET	Budget cumulativo token raggiunto o superato al punto di controllo.
+STOP_TIMEOUT	Tempo massimo dell’agente superato a un punto di controllo del workflow.
+FAILED_LLM	Errore LLM o di interpretazione della risposta intercettato dal Benchmark Runner; il task fallisce ma il benchmark continua.
+FAILED_RUNTIME	Eccezione imprevista non classificata come LLM, intercettata dal Benchmark Runner; il task fallisce ma il benchmark continua.

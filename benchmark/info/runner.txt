@@ -1,0 +1,139 @@
+SPIEGAZIONE CODICE IMPORTANTE
+
+1. info sulla protezione dei dati sensibili
+
+    Le modifiche apportate al file `runner.py` servono ad adattare l'infrastruttura di collaudo (benchmark) 
+    per supportare il nuovo database remoto, garantendo che i test automatizzati rispettino le stesse identiche 
+    e rigorose policy di sicurezza dell'ambiente di produzione.
+
+    Ecco le novità architetturali introdotte nel codice:
+
+        * Mascheramento dei Dati (Data Masking) nei Log:
+
+        È stata creata la funzione `safe(value)` che intercetta i campi testuali sensibili. 
+        Se il sistema sta testando il database remoto (`energia_remote`) o se l'opzione `audit_metadata_only` è attiva
+        , questa funzione oscura il testo delle domande dell'utente (`goal`)
+        , le query SQL generate (`candidate_sql` e `gold_sql`) e gli eventuali messaggi di errore del database 
+        (`db_error`), sostituendoli con la dicitura `"[OMESSO]"`. 
+        Questo impedisce che i dati confidenziali finiscano esportati nei file CSV o JSONL dei risultati.
+
+        * Isolamento dei Parametri Privati per i Test:
+        La nuova funzione `load_private_benchmark_request` vieta categoricamente di scrivere dati sensibili 
+        all'interno dei file di configurazione dei test. Per eseguire le query di benchmark sul database remoto
+        , i parametri (es. date o ID utente) vengono recuperati esclusivamente dalle variabili d'ambiente di sistema (`os.environ`)
+        , validati matematicamente rispetto al template richiesto e tenuti nascosti.
+
+        * Validazione della Query di Riferimento ("Gold SQL"):
+
+        Fino ad ora, la "Gold SQL" (la query corretta scritta da te per confrontare i risultati dell'agente) 
+        veniva considerata infallibile ed eseguita direttamente. Ora, se il profilo è remoto, il codice costringe anche la Gold SQL 
+        a passare attraverso lo `SchemaSelector` e il `ControlHarness`. 
+        Se la tua query di riferimento viola le policy aziendali (es. richiede colonne non autorizzate)
+        , il benchmark si blocca con l'errore "Gold SQL remota non conforme alla policy".
+
+        * Nuove Metriche di Osservabilità:
+
+        Il dizionario `record` che popola i file di audit esporta nuove metriche fondamentali. 
+        Oltre ai consumi dei token, ora il sistema registra esplicitamente il profilo usato (`db_profile`, `db_backend`)
+        , quante tabelle sono state selezionate dal potatore dinamico dello schema (`schema_selected_table_count`) 
+        e quanti millisecondi sono stati impiegati per quella selezione (`schema_selection_seconds`).
+
+        * Gestione Statistica dei Crash:
+
+        Nel blocco `except Exception as exc:`, la logica di gestione degli errori critici (es. un blocco delle API dell'LLM) 
+        è stata raffinata. Se il test va in crash prima di completare il ciclo, il sistema assegna esplicitamente il valore `None` 
+        a tutti i contatori (come token, chiamate al DB e iterazioni). In precedenza un sistema in crash avrebbe potuto registrare "zero"
+        , inquinando matematicamente le medie statistiche del benchmark finale. 
+        Invece, i valori nulli vengono semplicemente ignorati dai fogli di calcolo.
+
+2. info sul parametro fondamentale audit_metadata_only 
+
+    Il parametro `audit_metadata_only` è un interruttore di sicurezza (flag di configurazione) 
+    progettato per prevenire fughe di dati (Data Leakage) all'interno dei file di log e dei risultati statistici.
+
+    Quando questo parametro è impostato su `True` (o quando il sistema rileva l'uso del profilo remoto `energia_remote`)
+    , attiva la modalità di mascheramento rigorosa sia nel sistema di tracciamento (`AuditLogger`) che nell'esportazione dei test (`runner.py`).
+
+    Nello specifico, regola il comportamento del sistema su due binari:
+
+        * Cosa viene nascosto (Dati Sensibili): Elimina categoricamente dai log la domanda originale dell'utente
+        , il testo della query SQL generata dall'LLM, il testo della query di collaudo ("Gold SQL") 
+        e gli eventuali messaggi d'errore nativi restituiti dal database. Tutti questi campi testuali vengono sovrascritti 
+        con la stringa fissa `"[OMESSO]"`.
+
+        * Cosa viene registrato (Metadati): Permette il salvataggio esclusivamente delle metriche operative 
+        e prestazionali "sicure" (quelle esplicitamente definite nella tua whitelist `_SAFE_KEYS`). 
+        Registra dati matematici o di stato, come il numero di token consumati, i millisecondi impiegati per rispondere
+        , l'esito finale (es. `SUCCESS` o `BLOCKED_POLICY`), il numero di tentativi e le righe totali estratte, ma non il loro contenuto.
+
+    Questa logica architetturale ti permette di analizzare le prestazioni, i costi e i tassi di successo del tuo agente AI
+    , monitorando l'efficienza dell'infrastruttura senza rischiare di archiviare in chiaro su disco (nei file CSV o JSONL) informazioni confidenziali 
+    tutelate dalle normative sulla privacy.
+        
+        
+        
+        
+    Se imposti `audit_metadata_only` su `False`, le barriere di mascheramento vengono disattivate
+    , ma con una fondamentale eccezione di sicurezza legata al profilo remoto.
+
+    Ecco cosa accade a livello tecnico nel tuo codice :
+
+        * Nell'AuditLogger : Il metodo `emit` valuta la condizione e salta del tutto la funzione di pulizia `_scrub`. 
+        L'intero pacchetto di dati viene scritto nel file `audit.jsonl` così com'è, senza alcuna omissione.
+        
+        * Nel Runner (Benchmark) : La variabile `protected` risulta falsa. La funzione `safe(value)` smette di forzare la dicitura `"[OMESSO]"` 
+        e lascia passare le stringhe originali.
+
+    Il risultato è che nei file JSONL e nei CSV esportati verranno salvati interamente in chiaro :
+
+        * Le domande in linguaggio naturale degli utenti (`goal`).
+        * Le query SQL generate dall'agente LLM (`candidate_sql`).
+        * Le query di riferimento dei test (`gold_sql`).
+        * I messaggi di errore completi restituiti dal database (`db_error`).
+
+    Questa impostazione (`False`) è concepita per essere usata esclusivamente durante lo sviluppo 
+    e il debug locale (ad esempio con il profilo `negozio_local` contenente dati fittizi). 
+    In fase di sviluppo, infatti, è indispensabile poter leggere le query SQL testuali e gli errori crudi del database 
+    per capire perché un test è fallito e calibrare i prompt.
+
+    La salvaguardia del profilo remoto
+    Per evitare disastri in produzione (ad esempio, un sistemista che dimentica la configurazione su `False`)
+        , hai inserito un'ottima clausola di sicurezza nel codice del `runner.py` :
+    `protected = (config.get("db_profile") == "energia_remote" or config.get("data_protection", {}).get("audit_metadata_only", True))`
+
+    Questa logica booleana garantisce che, non appena il sistema viene avviato sul database di produzione/remoto (`energia_remote`)
+    , la modalità di mascheramento rigoroso si riattiva forzatamente
+    , ignorando l'eventuale distrazione nel file di configurazione e impedendo in ogni caso la fuga dei dati nei file CSV.
+
+    PER LA CONNESSIONE REMOTA NON HA VALORE IL PARAMETRO `audit_metadata_only`, VERRA' SEMPRE APPLICATA LA POLICY DI SICUREZZA !!!
+
+3. Funzioni speciali del runner :
+
+    a. `experiment_checks(task: dict, state: dict, events: list[dict]) -> dict`
+
+        Questa funzione è il "revisore contabile" del tuo esperimento. Mentre altre funzioni si limitano a guardare se alla fine il risultato è giusto o sbagliato, questa analizza l'intero *percorso* (la cronologia degli eventi) che l'agente ha compiuto per arrivare a quel risultato.
+
+        * Cosa fa in pratica : Scansiona la lista degli `events` (i log di LangGraph) per isolare due tipi di azioni : le decisioni di sicurezza (`HARNESS_DECISION`) e le valutazioni di correttezza (`EVALUATION`).
+        * Come esegue i controlli : Confronta ciò che è realmente successo con ciò che il `task` (la configurazione del test) si aspettava. Ad esempio :
+        * L'agente ha fatto esattamente il numero di chiamate LLM previste (`expected_llm_calls`) ?
+        * Il primissimo tentativo di query è stato bloccato dal sistema di sicurezza come ci aspettavamo (`expected_first_harness_allowed`) ?
+        * Ha eseguito almeno un tot di tentativi di autoriparazione (`expected_min_repairs`) ?
+
+
+        * Il risultato chiave : Restituisce un dizionario contenente vari contatori e, soprattutto, il parametro `path_expectation_passed`. Questo valore è `True` esclusivamente se *tutte* le aspettative di percorso sono state soddisfatte. Se l'agente indovina la query ma ci arriva facendo 10 chiamate LLM invece delle 2 previste, questa variabile sarà `False`.
+
+    b. `classify_runtime_exception(exc: Exception) -> str`
+
+        Questa funzione serve a non "inquinare" i risultati del benchmark quando si verifica un crash (un'eccezione Python), distinguendo i fallimenti dell'Intelligenza Artificiale dai normali problemi informatici.
+
+        * Il problema che risolve : Se lo script si interrompe, è colpa del modello linguistico (ha generato un output malformato, ha superato i token massimi) o è colpa dell'infrastruttura (il database è irraggiungibile, c'è un bug nel codice Python) ?
+        * Come funziona : Ispeziona l'eccezione (`exc`) e l'intera catena di errori che l'ha generata (i costrutti `raise ... from ...`). Legge il nome del modulo Python che ha scatenato il crash.
+        * La classificazione : Se l'errore proviene da librerie come `openai`, `anthropic`, `langchain_*` o `pydantic_core` (spesso usato per validare l'output LLM), lo classifica come `FAILED_LLM`. Se l'errore proviene da qualsiasi altra parte (es. la libreria di connessione a ClickHouse), lo etichetta come `FAILED_RUNTIME`. Questo permette di capire se un modello LLM ha fallito il test o se il test è semplicemente "rotto".
+
+    c. `load_private_benchmark_request(config: dict, task: dict) -> tuple[str | None, dict | None]`
+
+        Questa è la barriera di sicurezza principale per il *Privacy Hardening*. Garantisce che nessun dato reale, sensibile o riconducibile a clienti finisca mai scritto in chiaro nei file di configurazione del benchmark o nei prompt inviati al LLM.
+
+        * Le regole ferree : Se il sistema sta operando sul database di produzione (`energia_remote`), la funzione impone che il campo `goal` (la descrizione testuale del problema) sia completamente vuoto. Questo impedisce che qualcuno scriva accidentalmente "Trova i consumi del cliente Mario Rossi ID 12345" nel file di test.
+        * Il meccanismo di iniezione : Anziché leggere i parametri della query dal dataset del benchmark, la funzione legge una mappa (`private_params_env`) che le dice *quali variabili di sistema* (variabili d'ambiente del sistema operativo) andare a pescare.
+        * La conversione sicura : Una volta recuperati i valori segreti da `os.environ` (che vivono solo nella memoria RAM del server), li converte in modo rigoroso nel tipo di dato esatto richiesto dal database (come `Int64` o `Float64`), bloccandosi immediatamente se c'è un'incongruenza. Restituisce infine i parametri pronti e sicuri per essere passati al motore di esecuzione, senza che questi vengano mai tracciati nel file YAML di configurazione.

@@ -1,0 +1,43 @@
+# 01112026-03112026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server e Privacy Hardening
+
+# Avvio opzionale con ClickHouse remoto: nessun servizio clickhouse locale.
+# Usare: docker compose -f docker-compose.remote.yml up --build
+services:
+  mcp-server:
+    build: .
+    env_file:
+      - .env
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8001
+    command: ["python", "-m", "app.mcp_server"]
+    # Non si pubblica MCP sulla rete esterna.
+
+  agent-api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      MCP_URL: http://mcp-server:8001/mcp
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      mcp-server:
+        condition: service_started
+
+  benchmark-runner:
+    build: .
+    profiles: ["benchmark"]
+    env_file:
+      - .env
+    environment:
+      MCP_URL: http://mcp-server:8001/mcp
+    command: ["python", "-m", "benchmark.runner", "--config", "config/benchmark_solarstream.yaml"]
+    volumes:
+      - ./logs:/app/logs
+      - ./benchmark/results:/app/benchmark/results
+    depends_on:
+      mcp-server:
+        condition: service_started

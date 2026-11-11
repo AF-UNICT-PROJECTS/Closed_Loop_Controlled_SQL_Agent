@@ -1,0 +1,89 @@
+# 31102026-01112026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server : Adapter MCP, cioè il Client MCP
+
+# 31102026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server : 
+
+# Cambia soltanto la pubblicazione della porta dellâ€™API da 8000:8000 a 127.0.0.1:8000:8000.
+# In questa fase Docker continua ad avviare il ClickHouse locale; il remoto opzionale Ã¨ STEP 3.
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    container_name: clcsa-clickhouse
+    environment:
+      CLICKHOUSE_DB: negozio
+      CLICKHOUSE_USER: controlled_admin
+      CLICKHOUSE_PASSWORD: controlled_admin
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "controlled_admin", "--password", "controlled_admin", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Il server MCP usa lo stesso profilo DB selezionato in .env.
+  mcp-server:
+    build: .
+    container_name: clcsa-mcp-server
+    env_file:
+      - .env
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8001
+    command: ["python", "-m", "app.mcp_server"]
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+
+  agent-api:
+    build: .          # questa istruzione fa build del Dockerfile nella cartella di progetto
+    container_name: clcsa-agent-api
+    env_file:
+      - .env
+    environment:
+      MCP_URL: http://mcp-server:8001/mcp
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      mcp-server:
+        condition: service_started
+
+  #fa la build del Dockerfile nella cartella di progetto
+  #, sovrascrivendo perÃƒÂ² il comando di default con quello specificato in command. 
+  # In questo caso, il comando NON avvia l'applicazione FastAPI ma esegue il benchmark runner
+  #, che ÃƒÂ¨ un modulo Python che si trova nella cartella benchmark.
+  benchmark-runner:
+    build: .
+    container_name: clcsa-benchmark
+    profiles: ["benchmark"]
+    env_file:
+      - .env
+    environment:
+      MCP_URL: http://mcp-server:8001/mcp
+    command: ["python", "-m", "benchmark.runner", "--config", "config/benchmark.yaml"]
+    volumes:
+      - ./logs:/app/logs
+      - ./benchmark/results:/app/benchmark/results
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      mcp-server:
+        condition: service_started
+
+volumes:
+  clickhouse_data:

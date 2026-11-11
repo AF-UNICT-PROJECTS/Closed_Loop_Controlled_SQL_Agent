@@ -1,0 +1,301 @@
+# 30102026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server
+
+# STEP 3 - Catalogo Solarstream ricavato esclusivamente da DESCRIBE TABLE.
+# Non contiene righe, valori, credenziali o identificativi reali.
+# query_enabled limita l'accesso dell'agente; non modifica i permessi ClickHouse.
+# Le relazioni restano ipotesi, non FK dichiarate.
+database: solarstream
+tables:
+  plants:
+    category: anagrafica
+    description: Anagrafica degli impianti fotovoltaici
+    query_enabled: true
+    keywords: [impianto, impianti, centrale, plants, anagrafica]
+    columns:
+      plant_id: String
+      name: String
+      description: String
+      timezone: String
+      migration_old_plant_id: String
+      migration_time: Nullable(DateTime)
+      updated_at: DateTime
+
+  plant_devices:
+    category: anagrafica
+    description: Dispositivi e caratteristiche tecniche per impianto
+    query_enabled: true
+    keywords: [dispositivo, dispositivi, device, devices, inverter, sensore, sensori]
+    columns:
+      plant_id: String
+      device_id: String
+      name: String
+      type: String
+      product: String
+      product_id: Int64
+      serial: String
+      vendor: String
+      generator_power: Float64
+      generator_power_dc: Float64
+      is_active: UInt8
+      updated_at: DateTime
+
+  device_measurement_sets:
+    category: configurazione
+    description: Set di misure disponibili per dispositivo
+    query_enabled: true
+    keywords: [set, gruppi_misure, measurement, measurement_sets, canali]
+    columns:
+      plant_id: String
+      device_id: String
+      set_name: String
+      updated_at: DateTime
+
+  measurements_long:
+    category: telemetria
+    description: Serie temporali delle misure dei dispositivi
+    query_enabled: true
+    keywords: [misura, misure, misurazioni, telemetria, potenza, corrente, tensione, energia, produzione, irraggiamento, temperatura]
+    columns:
+      plant_id: String
+      device_id: String
+      ts: DateTime
+      set_type: LowCardinality(String)
+      metric: LowCardinality(String)
+      idx: String
+      value: Nullable(Float64)
+      updated_at: DateTime
+
+  measurements_long_old:
+    category: archivio
+    description: Possibile archivio o copia precedente delle misure
+    query_enabled: false
+    keywords: [archivio, vecchie_misure]
+    columns:
+      plant_id: String
+      device_id: String
+      ts: DateTime
+      set_type: LowCardinality(String)
+      metric: LowCardinality(String)
+      idx: String
+      value: Nullable(Float64)
+      updated_at: DateTime
+
+  dup_keys:
+    category: qualita_dati
+    description: Chiavi di misurazione potenzialmente duplicate
+    query_enabled: false
+    keywords: [duplicati, duplicazioni]
+    columns:
+      plant_id: String
+      device_id: String
+      ts: DateTime
+      set_type: LowCardinality(String)
+      metric: LowCardinality(String)
+      idx: String
+
+  coverage_daily:
+    category: qualita_dati
+    description: Completezza giornaliera delle misure per dispositivo
+    query_enabled: true
+    keywords: [copertura, completezza, coverage, dati_mancanti, buchi, disponibilita]
+    columns:
+      plant_id: String
+      device_id: String
+      date: Date
+      expected_points: UInt16
+      actual_points: UInt16
+      coverage_pct: Float32
+      first_ts: DateTime
+      last_ts: DateTime
+      hours_with_data: UInt8
+      missing_hours: UInt8
+      has_full_coverage: Bool
+      needs_attention: Bool
+      updated_at: DateTime
+
+  efficiency_daily:
+    category: statistiche_derivate
+    description: Statistiche giornaliere di efficienza e meteo
+    query_enabled: true
+    keywords: [efficienza, rendimento, efficiency, inv_eff, ghi, media_giornaliera]
+    columns:
+      device_id: String
+      date: Date
+      mean_inv_eff: Float64
+      median_inv_eff: Float64
+      p05_inv_eff: Float64
+      p95_inv_eff: Float64
+      std_inv_eff: Float64
+      mean_ghi: Float64
+      median_ghi: Float64
+      max_ghi: Float64
+      mean_temp: Float64
+      median_temp: Float64
+      mean_pac: Float64
+      mean_pdc: Float64
+      total_points: UInt32
+      valid_eff_points: UInt32
+      updated_at: DateTime
+
+  performance_history:
+    category: analisi_prestazioni
+    description: Prestazioni confrontate con valori di riferimento nel tempo
+    query_enabled: true
+    keywords: [prestazioni, performance, riferimento, scostamento, pac_t25, ref_pac]
+    columns:
+      plant_id: String
+      device_id: String
+      ts: DateTime
+      irr_bin_start: Int32
+      pac: Float32
+      t_mod: Float32
+      pac_t25: Float32
+      temp_corrected: UInt8
+      ref_pac: Float32
+      pct_vs_ref: Float32
+      tag: LowCardinality(String)
+      ghi_source: LowCardinality(String)
+      ref_type: LowCardinality(String)
+      updated_at: DateTime
+
+  power_curve_bands:
+    category: statistiche_derivate
+    description: Distribuzioni della potenza per fascia di irraggiamento
+    query_enabled: true
+    keywords: [curve_potenza, fascia_irraggiamento, bande, percentili, power_curve]
+    columns:
+      level: String
+      plant_id: String
+      device_id: String
+      window_type: String
+      irr_bin_start: Int32
+      irr_bin_end: Int32
+      irr_bin_center: Float64
+      pdc_nominal_wp: Float64
+      total_points: UInt32
+      total_days: UInt32
+      period_start: Date
+      period_end: Date
+      mean_pac: Float64
+      p05_pac: Float64
+      p50_pac: Float64
+      p75_pac: Float64
+      p95_pac: Float64
+      mean_pdc: Float64
+      p05_pdc: Float64
+      p50_pdc: Float64
+      p75_pdc: Float64
+      p95_pdc: Float64
+      mean_eff: Float64
+      p05_eff: Float64
+      p50_eff: Float64
+      p75_eff: Float64
+      p95_eff: Float64
+      updated_at: DateTime
+      p90_pac: Float32
+      p90_pdc: Float32
+      p90_eff: Float32
+      p05_pac_t25: Float32
+      p50_pac_t25: Float32
+      p75_pac_t25: Float32
+      p90_pac_t25: Float32
+      p95_pac_t25: Float32
+
+  power_curve_stats:
+    category: statistiche_derivate
+    description: Statistiche di potenza per irraggiamento e temperatura
+    query_enabled: true
+    keywords: [statistiche_potenza, curve_temperatura, correzione_temperatura, potenza_dc]
+    columns:
+      plant_id: String
+      device_id: String
+      period_start: Date
+      period_end: Date
+      window_type: String
+      irr_bin_start: Int32
+      irr_bin_end: Int32
+      irr_bin_center: Float32
+      temp_bin_start: Int32
+      temp_bin_end: Int32
+      temp_bin_center: Float32
+      pdc_nominal_wp: UInt32
+      mean_pdc_raw: Float32
+      p05_pdc_raw: Float32
+      p95_pdc_raw: Float32
+      median_pdc_raw: Float32
+      std_pdc_raw: Float32
+      mean_pdc_tcorr: Float32
+      p05_pdc_tcorr: Float32
+      p95_pdc_tcorr: Float32
+      median_pdc_tcorr: Float32
+      std_pdc_tcorr: Float32
+      mean_pdc_tcorr_pct: Float32
+      mean_pac: Float64
+      p05_pdc_tcorr_pct: Float32
+      p95_pdc_tcorr_pct: Float32
+      median_pdc_tcorr_pct: Float32
+      std_pdc_tcorr_pct: Float32
+      mean_temp: Float32
+      median_temp: Float32
+      total_points: UInt32
+      total_days: UInt16
+      last_updated: DateTime
+      inv_eff: Float32
+
+  plant_logs:
+    category: eventi_diagnostica
+    description: Eventi e messaggi diagnostici potenzialmente riservati
+    query_enabled: false
+    keywords: [log, allarmi, diagnostica, errori_dispositivo]
+    columns:
+      plant_id: String
+      sub_plant_id: String
+      device_id: String
+      log_id: String
+      timestamp: DateTime
+      message_tag_id: String
+      message: String
+      level: String
+      occurrence: String
+      counter: String
+      raw_data: String
+      ingestion_ts: DateTime
+
+  plant_notifications:
+    category: configurazione
+    description: Regole e destinatari delle notifiche, inclusi indirizzi email
+    query_enabled: false
+    keywords: [notifiche, report, email]
+    columns:
+      plant_id: String
+      report_types: String
+      designation: String
+      cycle: String
+      emails: Array(String)
+      active: UInt8
+      updated_at: DateTime
+
+# JOIN logici candidati, non FOREIGN KEY del DB.
+# Ogni JOIN composito usa insieme plant_id E device_id.
+# Esclusi i JOIN non confermati basati solo su device_id per efficiency_daily.
+join_hints:
+  - left: plants
+    right: plant_devices
+    pairs: [[plant_id, plant_id]]
+  - left: plant_devices
+    right: device_measurement_sets
+    pairs: [[plant_id, plant_id], [device_id, device_id]]
+  - left: plant_devices
+    right: measurements_long
+    pairs: [[plant_id, plant_id], [device_id, device_id]]
+  - left: plant_devices
+    right: coverage_daily
+    pairs: [[plant_id, plant_id], [device_id, device_id]]
+  - left: plant_devices
+    right: performance_history
+    pairs: [[plant_id, plant_id], [device_id, device_id]]
+  - left: plant_devices
+    right: power_curve_stats
+    pairs: [[plant_id, plant_id], [device_id, device_id]]
+
+relations: []

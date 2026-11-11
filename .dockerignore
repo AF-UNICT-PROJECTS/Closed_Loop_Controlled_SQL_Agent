@@ -1,0 +1,14 @@
+# permette di escludere dati sensibili/inutili dal contesto di build 
+# (comando in genere nel docker-compose dentro la def di un servizio)
+
+.git
+.venv
+.env
+**/__pycache__
+.pytest_cache
+logs/
+benchmark/results/
+
+InverterAnalysisDemo.ipynb
+
+altro/

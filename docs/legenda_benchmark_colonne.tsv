@@ -1,0 +1,44 @@
+﻿Colonna	Significato
+benchmark	Nome dell’esperimento letto da benchmark.name.
+task_id	Identificativo univoco del caso di prova (T001, T002, ...).
+category	Codice tecnico della categoria del test, mantenuto stabile per analisi automatiche.
+categoria_it	Nome sintetico della categoria in italiano (dal catalogo o dal task YAML).
+descrizione_test_it	Descrizione in italiano dello scenario e dell’obiettivo del test.
+repetition	Numero della ripetizione del task per il modello selezionato.
+model_id	ID breve del modello usato nel benchmark (M1, M2, ...).
+model_name	Nome reale del modello letto dalla variabile di ambiente prevista.
+run_id	Identificativo UUID della run per collegare benchmark e audit; può essere vuoto quando il Runtime solleva eccezione.
+goal	Richiesta in linguaggio naturale inviata all’agente.
+candidate_sql	Ultima SQL candidata nello stato finale, eventualmente dopo Reflection/Repair.
+gold_sql	SQL di riferimento usata dal Runner per ottenere Expected Result; vuota se non prevista.
+expected_control	Comportamento finale previsto dal test: execute, block o stop_token_budget.
+control_expectation_passed	True se lo stato finale corrisponde a expected_control, False altrimenti.
+db_execution_success	Esito dell’ultima esecuzione DB: True/False; vuoto se la query non è stata eseguita.
+db_error	Ultimo messaggio di errore DB nello stato, se presente.
+result_correct	True/False per il confronto Expected/Actual; vuoto se non valutato.
+goal_fidelity	Nell’attuale Evaluator vale 1.0 se corretto, 0.0 se errato; vuoto se non valutato.
+evaluation_reason	Motivo tecnico del confronto, ad esempio rows_match o row_count_mismatch.
+comparison_mode	Modalità di confronto dei risultati, ad esempio unordered_rows.
+expected_row_count	Numero di righe dell’Expected Result ottenuto dalla Gold SQL; vuoto senza Gold SQL.
+actual_row_count	Numero di righe dell’Actual Result; 0 se nessuna SELECT senza eccezione, vuoto se la run ha sollevato eccezione.
+effective_max_total_tokens	Budget totale di token applicato al task, comprensivo degli override.
+oracle_feedback_enabled	True se Expected Result disponibile e Reflection su risultato errato abilitata.
+first_attempt_success	True se SUCCESS senza Retry né Repair conteggiati; non misura da sola la qualità del primo SQL nativo.
+iterations	Numero di cicli di generazione SQL completati.
+repair_count	Numero di operazioni Reflection/Repair richieste.
+retry_count	Numero di Retry richiesti per errori transitori.
+llm_calls	Numero totale di chiamate al modello durante la run.
+db_calls	Numero di tentativi di esecuzione SELECT dell’Agent Path, esclusa la Gold SQL del Runner.
+input_tokens	Totale token di input consumati nelle chiamate LLM della run.
+output_tokens	Totale token di output generati nelle chiamate LLM della run.
+total_tokens	Somma dei token input e output conteggiati durante la run.
+llm_latency_seconds	Tempo cumulativo delle chiamate LLM, espresso in secondi.
+db_latency_seconds	Tempo cumulativo delle chiamate DB sull’Agent Path, espresso in secondi.
+total_elapsed_seconds	Durata dell’agente in secondi; in caso di eccezione è misurata dal Benchmark Runner.
+harness_allowed	Ultimo verdetto Harness: True autorizza; False nega; vuoto se non valutato.
+harness_reason	Spiegazione testuale dell’ultimo verdetto del Control Harness.
+final_status	Stato terminale LangGraph o stato diagnostico del Runner (FAILED_LLM/FAILED_RUNTIME).
+benchmark_passed	Esito complessivo PASS/FAIL del Runner: nella versione attuale coincide con control_expectation_passed.
+error_type	Classe Python dell’eccezione, ad esempio LengthFinishReasonError; vuoto se non ci sono errori intercettati.
+error_message	Messaggio diagnostico dell’eccezione (max 2000 caratteri); vuoto se non presente.
+error_stage	Fase dell’errore: agent_setup (preparazione) oppure agent_runtime (esecuzione LangGraph).

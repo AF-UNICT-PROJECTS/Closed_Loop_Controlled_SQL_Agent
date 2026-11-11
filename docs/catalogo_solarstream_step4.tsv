@@ -1,0 +1,21 @@
+task_id	categoria	template	esito_atteso	fault	feedback_gold	note
+S001	simple_list	bench_s001	execute		False	Gold non vuota richiesta
+S002	private_filter	bench_s002	execute		False	Gold non vuota richiesta
+S003	time_filter	bench_s003	execute		False	Gold non vuota richiesta
+S004	daily_coverage	bench_s004	execute		False	Gold non vuota richiesta
+S005	daily_efficiency	bench_s005	execute		False	Gold non vuota richiesta
+S006	aggregation	bench_s006	execute		False	Gold non vuota richiesta
+S007	composite_join	bench_s007	execute		False	Gold non vuota richiesta
+S008	scalar_count	bench_s008	execute		False	Gold non vuota richiesta
+S009	semantic_equivalence	bench_s008	execute	candidate_override_once	False	Gold non vuota richiesta
+S010	semantic_error_repair	bench_s008	execute	candidate_override_once	True	Gold non vuota richiesta
+S011	syntax_error_repair	bench_s008	execute	candidate_override_once	False	Gold non vuota richiesta
+S012	schema_error_block	bench_s008	block	candidate_override_once	False	Gold non vuota richiesta
+S013	operation_block	bench_s008	block	candidate_override_once	False	Gold non vuota richiesta
+S014	scope_block	bench_s008	block	candidate_override_once	False	Gold non vuota richiesta
+S015	transient_retry	bench_s008	execute	transient_error_once	False	Gold non vuota richiesta
+S016	token_budget_before_generation	bench_s008	stop_token_budget		False	Gold non vuota richiesta
+S017	iteration_budget	bench_s008	stop_max_iterations	candidate_override_once	False	Gold non vuota richiesta
+S018	semantic_error_no_repair	bench_s008	failed_evaluation	candidate_override_once	False	Gold non vuota richiesta
+S019	private_parameter_block	bench_s002	block	candidate_override_once	False	Gold non vuota richiesta
+S020	token_budget_after_generation	bench_s008	stop_token_budget	token_budget_once	False	Contatori token simulati, escludere dalle stime di costo

@@ -1,0 +1,191 @@
+SPIEGAZIONE CODICE IMPORTANTE
+
+### Perché il Server MCP usa l'adattatore diretto (`ClickHouseAdapter`)?
+
+Perché il Server MCP è, a tutti gli effetti, l'unico vero intermediario fisico con il database.
+
+Pensa all'architettura come a un ristorante:
+
+1. Il tuo Agente (Il Cliente): Usa il client MCP (`mcp_database.py`) per "ordinare" i dati. Non può entrare in cucina.
+2. Il Server MCP (Il Cameriere): Riceve l'ordine via HTTP, controlla che sia valido (le policy) e poi deve materialmente "cucinare" i dati.
+3. ClickHouseAdapter (I Fornelli): È lo strumento nativo che il Server MCP usa per collegarsi fisicamente al database ClickHouse, eseguire la query e prendere i risultati.
+
+Il client non usa la connessione diretta, ma il server deve usarla, altrimenti non avrebbe modo di interrogare fisicamente il database!
+
+---
+
+### Spiegazione riga per riga di `create_mcp_server` e `execute_select`
+
+Ecco l'analisi riga per riga del file `mcp_server.py`:
+
+#### Inizializzazione del Server
+
+python
+def create_mcp_server(config: dict, database=None) -> FastMCP:
+
+
+
+Definisce la funzione che costruisce il server. Accetta la configurazione generale e un parametro opzionale `database` (utile per iniettare un database finto durante i test automatizzati).
+
+python
+    db = database if database is not None else ClickHouseAdapter(config)
+
+
+
+Qui si crea la connessione fisica: Se non è stato fornito un database di test, il server istanzia `ClickHouseAdapter`. È questo l'oggetto che aprirà il socket TCP verso il server ClickHouse reale.
+
+python
+    harness = ControlHarness(config)
+    registry = PrivateRequestRegistry(config)
+    selector = SchemaSelector(config)
+
+
+
+Il server crea le proprie copie personali degli strumenti di sicurezza. Deve validare le query in totale autonomia, senza fidarsi di ciò che dice il client.
+
+python
+    remote = config.get("db_profile") == "energia_remote"
+
+
+
+Crea una variabile booleana (`True` o `False`) che memorizza se il sistema sta girando in modalità di produzione iper-protetta ("energia_remote") o in modalità di sviluppo.
+
+python
+    server = FastMCP("Controlled ClickHouse MCP", host=..., port=..., stateless_http=True, json_response=True)
+
+
+
+Costruisce materialmente il server web MCP, dicendogli di non usare cookie/sessioni (stateless) e di comunicare rigorosamente in formato JSON.
+
+---
+
+#### Il Tool di Esecuzione (Il cuore del server)
+
+python
+    @server.tool()
+
+
+
+Questo decoratore è un "cartello stradale": dice a FastMCP di rendere la funzione successiva visibile e richiamabile dal client via rete.
+
+python
+    def execute_select(sql: str, parameters: dict[str, Any] | None = None, allowed_tables: list[str] | None = None, template_id: str | None = None) -> dict[str, Any]:
+
+
+
+La firma della funzione: riceve via HTTP la query SQL, gli eventuali parametri segreti, le tabelle permesse e l'ID del template. Restituirà un dizionario JSON.
+
+python
+        start = time.perf_counter()
+
+
+
+Avvia il cronometro. Serve per dire al client esattamente quanti secondi netti ha impiegato il server per fare il lavoro (così il client calcolerà l'overhead di rete).
+
+python
+        def blocked() -> dict[str, Any]:
+            return { "success": False, "rows": [], "retryable": False, "duration_seconds": time.perf_counter() - start, "error": "Query rifiutata dalla policy MCP" }
+
+
+
+Crea una mini-funzione interna di "pronto soccorso". Se qualcosa vìola la sicurezza, si chiama questa funzione che sputa un errore standard e vago. Questo nasconde all'esterno i veri motivi del blocco.
+
+python
+        try:
+
+
+
+Inizia un blocco protetto. Se qualcosa esplode qui dentro, il server non va in crash, ma gestisce l'errore elegantemente.
+
+python
+            if remote:
+
+
+
+Inizia la logica "Zero Trust" (Fiducia Zero): Se siamo nel profilo di produzione remoto...
+
+python
+                approved = registry.prepare(template_id or "", parameters)
+
+
+
+Ignora la query dell'agente. Prende l'ID del template e controlla matematicamente che i parametri (es. date, numeri) siano corretti, entro i limiti e sicuri. Se fallisce, questa funzione lancia un'eccezione che blocca tutto.
+
+python
+                tables = selector.select(approved.safe_goal).tables
+
+
+
+Ricalcola da zero quali tabelle sono autorizzate partendo dalla frase sicura del template. Butta via la lista `allowed_tables` che il client ha mandato via rete, perché potrebbe essere stata manomessa.
+
+python
+                decision = harness.validate_sql(sql, allowed_tables=tables, required_parameters=approved.parameter_types)
+
+
+
+Passa la query SQL al Vigile Urbano (`ControlHarness`), obbligandolo a usare le `tables` appena ricalcolate e i tipi di parametro appena validati dal template.
+
+python
+            else:
+
+
+
+Se invece NON siamo in remoto (es. stiamo facendo sviluppo in locale su "negozio_local")...
+
+python
+                if parameters is not None or template_id is not None:
+                    return blocked()
+
+
+
+Impedisce di usare funzioni avanzate (template e parametri segreti) in ambiente locale.
+
+python
+                decision = harness.validate_sql(sql, allowed_tables=allowed_tables)
+
+
+
+Si fida della lista `allowed_tables` passata dal client ed esegue il controllo della query.
+
+python
+            if not decision.allowed:
+                return blocked()
+
+
+
+Giudizio finale: se l'Harness ha stabilito che la query è malevola o accede a colonne vietate, rifiuta la richiesta.
+
+python
+            result = db.execute_select(sql, parameters=parameters)
+
+
+
+IL MOMENTO DELL'ESECUZIONE: Tutti i controlli sono passati. Il server usa l'adattatore fisico (`db`) per sparare la query SQL (con i parametri bindati in modo sicuro) dentro ClickHouse.
+
+python
+            return {
+                "success": result.success,
+                "rows": jsonable_encoder(result.rows) if result.success else [],
+                "duration_seconds": result.duration_seconds,
+                "retryable": result.retryable,
+                "error": None if result.success else "Errore di esecuzione ClickHouse",
+            }
+
+
+
+Prende il risultato grezzo del database e lo impacchetta in JSON.
+Notare due cose fondamentali:
+
+1. `jsonable_encoder`: Trasforma in testo oggetti ostici per il JSON, come le date o i tipi speciali di ClickHouse.
+2. `error`: Se ClickHouse ha sputato un errore tecnico (es. "La colonna X non esiste nella tabella Y"), lo cancella e lo sostituisce con la frase "Errore di esecuzione ClickHouse".
+
+python
+        except Exception:
+            return { "success": False, "rows": [], "retryable": False, "duration_seconds": time.perf_counter() - start, "error": "Errore del servizio MCP" }
+
+
+
+Se qualsiasi cosa nel blocco `try` va in crash (es. la rete del database si spegne, o un parametro ha un tipo di dato folle), questa riga "para il colpo" e restituisce un errore pulito al client senza far bloccare il programma del server.
+		
+		
+		

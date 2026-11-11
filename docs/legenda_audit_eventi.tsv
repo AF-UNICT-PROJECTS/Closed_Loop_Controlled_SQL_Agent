@@ -1,0 +1,14 @@
+﻿event_type	Significato	Campi principali in data
+RUN_STARTED	Inizio di una nuova run.	goal, model
+BUDGET_CHECK	Verifica dei vincoli prima di una nuova generazione o subito dopo la generazione.	phase, status, tokens_used, max_total_tokens; talvolta iterations, max_iterations
+SQL_GENERATED	Produzione di una candidata SQL da parte dell’agente.	iteration, sql, model, input_tokens, output_tokens, latency_seconds
+HARNESS_DECISION	Decisione di autorizzazione e classificazione della SQL.	allowed, reason, category, repairable
+DB_EXECUTION_STARTED	Inizio di un tentativo di eseguire SELECT sul database.	sql
+DB_EXECUTION_SUCCESS	Esecuzione DB completata senza errore.	rows, duration_seconds, error, retryable, summary
+DB_EXECUTION_ERROR	Errore durante l’esecuzione DB; può dare luogo a Retry/Repair.	rows, duration_seconds, error, retryable, summary
+RETRY_REQUESTED	Richiesto un nuovo tentativo della medesima SQL senza nuova generazione LLM.	retry_count
+REFLECTION_REPAIR_REQUESTED	Richiesta una nuova generazione SQL con feedback correttivo.	repair_count, feedback
+EVALUATION	Confronto Expected Result vs Actual Result eseguito.	correct, goal_fidelity, expected_count, actual_count, comparison_mode, comparison_reason, expected_columns, actual_columns
+EVALUATION_SKIPPED	Valutazione semantica non eseguita perché manca Expected Result.	reason
+CONTROL_STOP	Workflow arrestato da un vincolo di budget/tempo/iterazioni.	reason
+RUN_FINISHED	Conclusione della run e riepilogo dei contatori.	status, iterations, repairs, retries, total_tokens, total_elapsed_seconds

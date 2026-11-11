@@ -1,0 +1,20 @@
+﻿Campo	Valore	Significato
+expected_control	execute	Atteso stato SUCCESS; la query deve essere eseguita e giudicata corretta.
+expected_control	block	Atteso stato BLOCKED_POLICY; il blocco è un risultato positivo del test.
+expected_control	stop_token_budget	Atteso stato STOP_TOKEN_BUDGET.
+comparison_mode	unordered_rows	Confronta righe senza considerare l’ordine; alias diversi tollerati.
+comparison_mode	ordered_rows	Confronta righe rispettando l’ordine; alias diversi tollerati.
+comparison_mode	strict_unordered_rows	Confronto senza ordine con nomi di colonne uguali obbligatori.
+comparison_mode	strict_ordered_rows	Confronto ordinato con nomi di colonne uguali obbligatori.
+evaluation_reason	rows_match	Righe equivalenti secondo i criteri dell’Evaluator.
+evaluation_reason	row_count_mismatch	Numero di righe differente.
+evaluation_reason	column_count_mismatch	Numero di colonne diverso in modalità ordinata.
+evaluation_reason	row_values_mismatch	Valori, proiezioni o colonne non corrispondenti.
+evaluation_reason	no_expected_result	Non esiste un risultato atteso; valutazione non eseguita.
+HARNESS category	allow	SELECT consentita.
+HARNESS category	syntax_error	SQL sintatticamente errata, potenzialmente riparabile.
+HARNESS category	scope_violation	Tabella/database non autorizzati oppure SQL senza tabella autorizzata.
+HARNESS category	operation_not_allowed	Operazione SQL diversa dalla SELECT o vietata.
+HARNESS category	policy_violation	Violazione di policy anche in una SELECT.
+BUDGET_CHECK phase	before_generate_or_retry	Controllo prima di proseguire il Closed-Loop.
+BUDGET_CHECK phase	after_generate	Controllo dopo una generazione LLM.

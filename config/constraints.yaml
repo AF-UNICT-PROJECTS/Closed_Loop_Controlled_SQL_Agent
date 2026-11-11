@@ -1,0 +1,65 @@
+# Questo file rappresenta, concettualmente, il nostro Delegation Contract semplificato.
+
+model:
+  temperature: 1
+  max_output_tokens: 2000
+
+# Questi sono i constraints del closed loop
+agent:
+  max_iterations: 3
+  max_llm_calls: 4
+  max_retry_attempts: 2
+  max_repair_attempts: 2
+  max_total_tokens: 5000
+  max_execution_time_seconds: 20
+
+# Vincoli hard applicati dal ControlHarness e dal DatabaseExecutor.
+database:
+  dialect: clickhouse
+  allowed_databases:
+    - negozio
+  allowed_tables:
+    - prodotti
+    - clienti
+    - ordini
+  allowed_operations:
+    - SELECT
+  max_rows_returned: 200
+  max_query_execution_time_seconds: 5
+
+# Relazioni logiche: ClickHouse non impone FK fisiche in questo schema.
+schema_hints:
+  - "ordini.id_cliente -> clienti.id_cliente"
+  - "ordini.id_prodotto -> prodotti.id_prodotto"
+
+# Dice al controller come reagire agli errori
+control:
+  repair_on_database_error: true
+  repair_on_wrong_result: true
+  retry_on_transient_database_error: true
+
+observability:
+  audit_enabled: true
+  log_file: logs/audit.jsonl
+
+# 30102026-01112026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server
+
+# Questi tre parametri regolano la protezione dei dati del progetto.
+# - enabled: true - Attiva i controlli di protezione dei dati, in particolare sulle informazioni che possono essere inviate all'LLM.
+
+# - max_goal_chars: 1000 - Impone una lunghezza massima di 1000 caratteri alla richiesta dell'utente (goal). 
+# Serve a limitare la quantitÃ  di testo potenzialmente sensibile inviato all'LLM. Non Ã¨ un limite di token.
+
+# - audit_metadata_only: true - Imposta l'audit in modalitÃ  protetta
+# , registrando principalmente metadati (timestamp, eventi, esiti, metriche, ecc.) anzichÃ© contenuti completi come richieste
+# , SQL e risultati che potrebbero contenere informazioni riservate.
+
+data_protection:
+  enabled: true
+  max_goal_chars: 1000
+  audit_metadata_only: true
+  # Per energia_remote e' obbligatorio usare template approvati e parametri
+  # separati dal testo inviato all'LLM. Non e' disattivabile con enabled=false.
+  remote_policy: approved_templates_only
+
+# 30102026-01112026, FINE MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server

@@ -1,0 +1,34 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "FastAPI - Uvicorn",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.api:app", "--reload", "--host", "127.0.0.1", "--port", "8000"],
+      "jinja": true
+    },
+    {
+      "name": "CLI - Query semplice",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.main",
+      "args": ["Mostrami i prodotti con quantita di magazzino inferiore a 20"]
+    },
+    {
+      "name": "Benchmark Runner",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "benchmark.runner",
+      "args": ["--config", "config/benchmark.yaml"]
+    },
+    {
+      "name": "Pytest",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-v", "tests"]
+    }
+  ]
+}

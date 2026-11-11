@@ -1,0 +1,7 @@
+Tipo	Codice	Significato
+final_status	FAILED_LLM	Errore rilevato nell'invocazione o nell'interpretazione della risposta del provider LLM; il task e' fallito ma il benchmark prosegue.
+final_status	FAILED_RUNTIME	Eccezione imprevista nel runtime non classificabile con sicurezza come errore LLM; il task e' fallito ma il benchmark prosegue.
+colonna	error_type	Nome della classe Python dell'eccezione (es. LengthFinishReasonError).
+colonna	error_message	Descrizione dell'eccezione (limitata ai primi 2000 caratteri).
+colonna	error_stage	Fase di origine: agent_setup (inizializzazione) o agent_runtime (esecuzione LangGraph).
+metrica	blank	Contatore non disponibile: l'esecuzione ha sollevato eccezione prima di restituire AgentState. Non interpretare come zero.
