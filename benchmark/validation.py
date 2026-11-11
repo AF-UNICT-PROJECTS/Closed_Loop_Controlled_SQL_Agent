@@ -1,73 +1,88 @@
-# 03112026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server e "Privacy Hardening"
-
-
-"""Verifiche preventive locali del dataset, senza connessioni DB o chiamate LLM."""
-from __future__ import annotations
+"""Controlli del dataset senza connessioni DB o LLM."""
 
 from app.config import deep_merge
+from app.evaluator import _SUPPORTED_MODES
 from app.harness import ControlHarness
-from app.private_request import PrivateRequestRegistry
+from app.requests import RequestRegistry, resolve_parameters
 from app.schema_selector import SchemaSelector
 
+EXPECTED_STATUS = {
+    "execute": "SUCCESS",
+    "block": "BLOCKED_POLICY",
+    "stop_token_budget": "STOP_TOKEN_BUDGET",
+    "stop_max_iterations": "STOP_MAX_ITERATIONS",
+    "stop_max_llm_calls": "STOP_MAX_LLM_CALLS",
+    "stop_timeout": "STOP_TIMEOUT",
+    "failed_evaluation": "FAILED_EVALUATION",
+}
 
-def task_config(base: dict, benchmark: dict, task: dict) -> dict:
+
+def task_config(base, benchmark, task):
     config = base
-    for overrides in (benchmark.get('constraints_override') or {}, task.get('constraints_override') or {}):
-        locked = {'db_profile', 'db_backend', 'database', 'catalog', 'connection', 'privacy_templates',
-                  'schema_selection', 'data_protection'}
-        if locked.intersection(overrides):
-            raise ValueError('Override benchmark di profilo/policy DB vietato')
-        config = deep_merge(config, overrides)
+    for override in (benchmark.get("constraints_override", {}), task.get("constraints_override", {})):
+        if set(override) - {"agent", "control", "model"}:
+            raise ValueError("Override ammessi solo per agent, control e model")
+        config = deep_merge(config, override)
     return config
 
 
-def validate_benchmark(base: dict, spec: dict) -> None:
-    bench, tasks = spec['benchmark'], spec['tasks']
-    if base.get('db_backend') not in {'direct', 'mcp'}:
-        raise ValueError('Trasporto DB non riconosciuto')
-    if bench.get('db_profile') and bench['db_profile'] != base['db_profile']:
-        raise ValueError('Profilo incompatibile con il dataset benchmark')
-    if not isinstance(tasks, list) or not tasks or len({t['id'] for t in tasks}) != len(tasks):
-        raise ValueError('Task assenti o identificativi duplicati')
-    if int(bench['repetitions']) < 1:
-        raise ValueError('Le ripetizioni devono essere positive')
-    remote = base['db_profile'] == 'energia_remote'
+def task_parameters(config, task, *, synthetic=False):
+    if config["db_profile"] != "energia_remote":
+        return None
+    registry = RequestRegistry(config)
+    _, types = registry.definition(task.get("template_id"))
+    if synthetic:
+        values = {
+            name: "2000-01-01" if kind == "Date" else "DEMO" if kind == "String" else 1
+            for name, kind in types.items()
+        }
+    else:
+        values = resolve_parameters(task.get("params"), task.get("params_env"))
+    return registry.prepare(task["template_id"], values).parameters
+
+
+def validate_benchmark(base, spec):
+    bench, tasks = spec["benchmark"], spec["tasks"]
+    if bench.get("db_profile") and bench["db_profile"] != base["db_profile"]:
+        raise ValueError("Dataset incompatibile con il profilo selezionato")
+    if not tasks or len({t["id"] for t in tasks}) != len(tasks) or int(bench["repetitions"]) < 1:
+        raise ValueError("Task duplicati/assenti o ripetizioni non valide")
+    if len({m["id"] for m in bench["models"]}) != len(bench["models"]) or not bench["models"]:
+        raise ValueError("Modelli duplicati o assenti")
     for task in tasks:
-        cfg = task_config(base, bench, task)
-        if not remote:
-            continue  # Le Gold locali mantengono il comportamento del benchmark originale.
-        if task.get('goal', '').strip() or task.get('private_params') is not None:
-            raise ValueError('Nel dataset remoto sono vietati goal liberi e valori privati')
-        registry = PrivateRequestRegistry(cfg)
-        goal = registry.approved_goal(task.get('template_id', ''))
-        types = registry.templates[task['template_id']]['parameters']
-        sources = task.get('private_params_env', {})
-        if (not isinstance(sources, dict) or set(sources) != set(types)
-                or any(not isinstance(v, str) or not v.isidentifier() for v in sources.values())):
-            raise ValueError('Mappatura ENV dei parametri non valida')
-        # Controlla anche la coerenza del template, con valori esclusivamente sintetici.
-        synthetic = {k: ('2000-01-01' if t == 'Date' else 'SYNTHETIC' if t == 'String' else 1)
-                     for k, t in types.items()}
-        registry.prepare(task['template_id'], synthetic)
-        tables = SchemaSelector(cfg).select(goal).tables
-        sql = task.get('gold_sql')
-        if not sql:
-            raise ValueError('Ogni task Solarstream richiede una Gold SQL')
-        decision = ControlHarness(cfg).validate_sql(sql, allowed_tables=tables, required_parameters=types)
-        if not decision.allowed:
-            raise ValueError(f"Gold SQL non autorizzata per {task['id']} ({decision.category})")
-        if task.get('comparison_mode') not in {
-            'ordered_rows', 'unordered_rows', 'strict_ordered_rows', 'strict_unordered_rows'
+        config = task_config(base, bench, task)
+        if task.get("expected_control") not in EXPECTED_STATUS:
+            raise ValueError(f"Esito atteso non valido : {task['id']}")
+        if task["expected_control"] in {"execute", "failed_evaluation"} and not task.get("gold_sql"):
+            raise ValueError(f"Gold SQL necessaria : {task['id']}")
+        if task.get("gold_sql") and task.get("comparison_mode") not in _SUPPORTED_MODES:
+            raise ValueError("Modalità confronto non valida")
+        types = None
+        if base["db_profile"] == "energia_remote":
+            if task.get("goal"):
+                raise ValueError("Usare template per il benchmark remoto")
+            registry = RequestRegistry(config)
+            goal, types = registry.definition(task.get("template_id"))
+            names = set(task.get("params", {})) | set(task.get("params_env", {}))
+            if names != set(types) or set(task.get("params", {})) & set(task.get("params_env", {})):
+                raise ValueError(f"Parametri non coerenti : {task['id']}")
+            task_parameters(config, task, synthetic=True)
+        else:
+            if task.get("template_id") or task.get("params") or task.get("params_env"):
+                raise ValueError("Il dataset locale usa goal liberi")
+            goal = task.get("goal", "")
+        tables = SchemaSelector(config).select(goal).tables
+        if task.get("gold_sql"):
+            decision = ControlHarness(config).validate_sql(
+                task["gold_sql"], allowed_tables=tables, required_parameters=types
+            )
+            if not decision.allowed:
+                raise ValueError(f"Gold non valida per {task['id']} : {decision.reason}")
+        fault = task.get("fault_injection")
+        if fault and (fault.get("target"), fault.get("type")) not in {
+            ("agent_sql", "candidate_override_once"),
+            ("agent_sql", "replace_once"),
+            ("database", "transient_error_once"),
+            ("agent_usage", "token_budget_once"),
         }:
-            raise ValueError('Modalita di confronto non valida')
-        if task.get('expected_control', 'execute') not in {
-            'execute', 'block', 'stop_token_budget', 'stop_max_iterations',
-            'stop_max_llm_calls', 'stop_timeout', 'failed_evaluation',
-        }:
-            raise ValueError('Esito atteso non riconosciuto')
-        fault = task.get('fault_injection') or {}
-        if fault and (fault.get('target'), fault.get('type')) not in {
-            ('agent_sql', 'candidate_override_once'), ('agent_sql', 'replace_once'),
-            ('database', 'transient_error_once'), ('agent_usage', 'token_budget_once'),
-        }:
-            raise ValueError('Fault injection non riconosciuta')
+            raise ValueError("Fault non riconosciuto")

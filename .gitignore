@@ -1,20 +1,18 @@
+.env
+.env.*
+!.env.example
 .venv/
 __pycache__/
-**/__pycache__/
 *.pyc
 .pytest_cache/
-.env
-logs/*.jsonl
-benchmark/results/*.jsonl
-benchmark/results/*.csv
-.vscode/.ropeproject/
+logs/
+benchmark/results/
 
-integrazioni_necessarie.txt
-tmp architecture
-descrizione
-
-tests/
-
-InverterAnalysisDemo.ipynb
 
 altro/
+tests/
+db/temp_dati/
+db/Solarstream_ER_Completo.pdf
+db/struttura db solarstream.txt
+
+requirements-notebook.txt

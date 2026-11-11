@@ -1,6 +1,3 @@
-# 30102026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server
-
-# Qui ci sono solo metadati non sensibili. Le credenziali restano in .env.
 profiles:
   negozio_local:
     catalog: config/schema_catalogs/negozio_local.yaml
@@ -8,24 +5,12 @@ profiles:
     secure: false
     schema_selection:
       max_tables: 5
-      include_all_if_small: true  # compatibilita' con benchmark a tre tabelle
-      repair_unknown_columns: true  # consente Repair su typo dello schema dimostrativo
-
+      include_all_if_small: true
   energia_remote:
     catalog: config/schema_catalogs/energia_remote.yaml
-    privacy_templates: config/privacy_templates_energia.yaml
     env_prefix: ENERGIA_DB
-    secure: false  # Solo HTTP :8123 disponibile; resta obbligatorio ALLOW_INSECURE_REMOTE_DB=true
+    secure: false
     schema_selection:
       max_tables: 5
-      include_all_if_small: false  # fail-closed per schema ampio/remoto
-      repair_unknown_columns: false # qualsiasi colonna extra viene bloccata
-
-# Note: 
-# La variabile include_all_if_small serve a stabilire se lo SchemaSelector 
-# debba selezionare automaticamente tutte le tabelle quando il database Ã¨ piccolo.
-# - negozio_local - true : poichÃ© il database contiene soltanto 3 tabelle.
-# - energia_remote - false : poichÃ© il database energetico contiene molte tabelle vanno selezionate solo quelle pertinenti.
-
-# Il parametro repair_unknown_columns stabilisce se l'agente puÃ² tentare di correggere una query SQL 
-# che contiene una colonna non presente nel catalogo autorizzato.
+      include_all_if_small: false
+    templates: config/templates_energia.yaml

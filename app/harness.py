@@ -1,15 +1,3 @@
-# 31102026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server : 
-
-# Estendere validate_sql con allowed_tables; aggiungere whitelist colonne, controlli su alias, blocco di SELECT *
-# , limitazioni temporanee CTE/sottoquery e funzioni esterne.
-# COUNT(*) resta ammesso. Una colonna ignota nel negozio puÃ² andare in Repair; nel remoto Ã¨ bloccata.
-
-# 1.1
-# Oltre ai controlli SELECT-only e alle autorizzazioni su database, tabelle e colonne
-# , verifica che la SQL contenga esclusivamente i segnaposto previsti dal template.
-# Blocca query con parametri mancanti, non autorizzati o utilizzati in modo non conforme.
-#
-
 from __future__ import annotations
 
 import re
@@ -17,6 +5,7 @@ from dataclasses import dataclass
 
 import sqlglot
 from sqlglot import exp
+
 
 # frozen rende immutabile gli attributi della classe una volta assegnati
 @dataclass(frozen=True)
@@ -47,22 +36,24 @@ class ControlHarness:
     _TYPED_PARAMETER = re.compile(r"\{([a-z][a-z0-9_]*):([A-Za-z0-9]+)\}")
 
     @classmethod
-    def _normalized_private_sql(
-        cls, sql: str, required: dict[str, str]
-    ) -> str | None:
+    def _normalized_parameter_sql(cls, sql: str, required: dict[str, str]) -> str | None:
         """Valida i placeholder fuori da stringhe/commenti, poi normalizza per SQLGlot.
 
         La query originale non viene modificata per l'esecuzione; il client
         ClickHouse ricevera' i parametri nominativi separatamente.
         """
-        # Non ammettiamo commenti nel trasporto privato: i placeholder devono
+        # Non ammettiamo commenti nelle SQL parametrizzate: i placeholder devono
         # comparire nell'SQL effettivamente eseguito, non in testo ignorato.
         if any(token in sql for token in ("--", "/*", "*/", "#")):
             return None
         if not required:
             return sql if "{" not in sql and "}" not in sql else None
         matches = list(cls._TYPED_PARAMETER.finditer(sql))
-        if not matches or "{" in cls._TYPED_PARAMETER.sub("", sql) or "}" in cls._TYPED_PARAMETER.sub("", sql):
+        if (
+            not matches
+            or "{" in cls._TYPED_PARAMETER.sub("", sql)
+            or "}" in cls._TYPED_PARAMETER.sub("", sql)
+        ):
             return None
         seen = {(m.group(1), m.group(2)) for m in matches}
         if seen != set(required.items()):
@@ -73,11 +64,11 @@ class ControlHarness:
         offset = 0
         chunks: list[str] = []
         for match in matches:
-            between = sql[offset:match.start()]
+            between = sql[offset : match.start()]
             i = 0
             while i < len(between):
                 char = between[i]
-                if char in {"'", '"', '`'}:
+                if char in {"'", '"', "`"}:
                     if quote is None:
                         quote = char
                     elif quote == char:
@@ -91,7 +82,7 @@ class ControlHarness:
             if quote is not None:
                 return None
             name, type_name = match.groups()
-            replacement = f"'__private_parameter_{name}__'" if type_name in {"String", "Date"} else "0"
+            replacement = f"'__parameter_{name}__'" if type_name in {"String", "Date"} else "0"
             chunks.extend([between, replacement])
             offset = match.end()
         chunks.append(sql[offset:])
@@ -101,7 +92,9 @@ class ControlHarness:
         self.config = config
 
     def validate_sql(
-        self, sql: str, allowed_tables: list[str] | tuple[str, ...] | None = None,
+        self,
+        sql: str,
+        allowed_tables: list[str] | tuple[str, ...] | None = None,
         required_parameters: dict[str, str] | None = None,
     ) -> HarnessDecision:
         # Primo controllo lessicale: distingue una DML vietata da un probabile errore
@@ -135,11 +128,13 @@ class ControlHarness:
 
         parsed_sql = sql
         if required_parameters is not None:
-            parsed_sql = self._normalized_private_sql(sql, required_parameters)
+            parsed_sql = self._normalized_parameter_sql(sql, required_parameters)
             if parsed_sql is None:
                 return HarnessDecision(
-                    False, "Parametri SQL non conformi al template autorizzato.",
-                    "policy_violation", False,
+                    False,
+                    "Parametri SQL non conformi al template autorizzato.",
+                    "policy_violation",
+                    False,
                 )
 
         try:
@@ -229,10 +224,12 @@ class ControlHarness:
         if catalog_tables:
             if tree.find(exp.CTE) or tree.find(exp.Subquery):
                 return HarnessDecision(
-                    False, "CTE e sottoquery non sono ancora supportate dalla policy colonne.",
-                    "policy_violation", False,
+                    False,
+                    "CTE e sottoquery non sono ancora supportate dalla policy colonne.",
+                    "policy_violation",
+                    False,
                 )
-                
+
             aliases = {}
             for table in tables:
                 if table.name not in catalog_tables:
@@ -240,9 +237,7 @@ class ControlHarness:
                 aliases[table.alias_or_name] = table.name
                 aliases[table.name] = table.name
 
-            all_columns = {
-                table: set(info["columns"]) for table, info in catalog_tables.items()
-            }
+            all_columns = {table: set(info["columns"]) for table, info in catalog_tables.items()}
 
             used_tables = {t.name for t in tables}
 
@@ -250,8 +245,9 @@ class ControlHarness:
             # COUNT(*) e' consentito perche' non estrae i valori delle colonne.
             for star in tree.find_all(exp.Star):
                 if not isinstance(star.parent, exp.Count):
-                    return HarnessDecision(False, "Wildcard SELECT * non autorizzato.",
-                                           "policy_violation", False)
+                    return HarnessDecision(
+                        False, "Wildcard SELECT * non autorizzato.", "policy_violation", False
+                    )
 
             projection_aliases = {alias.alias for alias in tree.find_all(exp.Alias) if alias.alias}
 
@@ -267,19 +263,16 @@ class ControlHarness:
                 if column.table:
                     table_name = aliases.get(column.table)
                     if table_name is None:
-                        return HarnessDecision(False, "Alias di tabella sconosciuto.",
-                                               "scope_violation", False)
+                        return HarnessDecision(
+                            False, "Alias di tabella sconosciuto.", "scope_violation", False
+                        )
                     candidates = [table_name]
                 else:
                     candidates = list(used_tables)
 
                 if not any(name in all_columns[table] for table in candidates):
-                    # Anche l'errore di colonna inesistente deve restare generico
-                    # verso l'LLM (non inoltriamo messaggi nativi ClickHouse).
-                    repairable = bool(self.config.get("schema_selection", {}).get(
-                        "repair_unknown_columns", False
-                    ))
-                    return HarnessDecision(False, "Colonna non presente nello schema approvato.",
-                                           "schema_error" if repairable else "scope_violation", repairable)
+                    return HarnessDecision(
+                        False, f"Colonna inesistente nello schema : {name}", "schema_error", True
+                    )
 
         return HarnessDecision(True, "Query SELECT consentita.", "allow", False)

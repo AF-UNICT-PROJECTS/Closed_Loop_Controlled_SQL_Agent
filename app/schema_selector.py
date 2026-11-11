@@ -1,11 +1,3 @@
-# 30102026, MODIFICHE PER GESTIONE DATABASE REMOTO (ENERGIA) E MCP Server : 
-# file creato da zero per gestire la selezione delle tabelle, cioÃ¨ lo schema da passare al LLM 
-# senza interrogare DB o usare LLM.
-# In pratica, Ã¨ un filtro intelligente che decide quali tabelle mostrare all'LLM in base alla domanda (il goal) che l'utente ha fatto.
-# In un database aziendale con centinaia di tabelle, non puoi inviare l'intera struttura del DB all'LLM (sforeresti la context window e aumenteresti i costi, rischiando anche allucinazioni). 
-# Questo codice risolve il problema in modo rapido e sicuro, senza usare un'altra intelligenza artificiale per decidere.
-# Il sistema si basa esclusivamente sulle parole usate nella domanda e le confronta con un "catalogo" (un file YAML che contiene i metadati del DB, come nomi delle tabelle e parole chiave associate). 
-# In questo modo, l'operazione Ã¨ istantanea e a costo zero in termini di elaborazione LLM.
 from __future__ import annotations
 
 import re
@@ -49,7 +41,7 @@ class SchemaSelector:
 
         if max_tables < 1:
             raise SchemaSelectionError("max_tables deve essere positivo")
-        
+
         if self.policy.get("include_all_if_small", False) and len(tables) <= max_tables:
             chosen = list(tables)
         else:
@@ -66,16 +58,19 @@ class SchemaSelector:
                     scored.append((score, name))
             scored.sort(key=lambda item: (-item[0], item[1]))
             chosen = [name for _, name in scored[:max_tables]]
-        
+
         if not chosen:
             raise SchemaSelectionError("Nessuna tabella pertinente individuata nel catalogo approvato")
 
         # I JOIN necessari dovranno essere dedotti dai termini del goal o dalle
         # annotazioni del catalogo. Non allarghiamo silenziosamente il perimetro.
         db = self.catalog["database"]
-        parts = [f"{db}.{table}(" + ", ".join(
-            f"{col} {typ}" for col, typ in tables[table]["columns"].items()
-        ) + ")" for table in chosen]
+        parts = [
+            f"{db}.{table}("
+            + ", ".join(f"{col} {typ}" for col, typ in tables[table]["columns"].items())
+            + ")"
+            for table in chosen
+        ]
         relations = []
         for relation in self.catalog.get("relations", []):
             match = re.fullmatch(r"([\w]+)\.([\w]+) -> ([\w]+)\.([\w]+)", relation)
@@ -94,15 +89,14 @@ class SchemaSelector:
             if left not in chosen or right not in chosen or not isinstance(pairs, list) or not pairs:
                 continue
             if not all(
-                isinstance(pair, list) and len(pair) == 2
+                isinstance(pair, list)
+                and len(pair) == 2
                 and pair[0] in tables[left]["columns"]
                 and pair[1] in tables[right]["columns"]
                 for pair in pairs
             ):
                 continue
-            condition = " AND ".join(
-                f"{left}.{a} = {right}.{b}" for a, b in pairs
-            )
+            condition = " AND ".join(f"{left}.{a} = {right}.{b}" for a, b in pairs)
             hints.append(condition)
         if hints:
             parts.append("Possibili JOIN (da verificare, non FK dichiarate):\n- " + "\n- ".join(hints))

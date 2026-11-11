@@ -1,216 +1,148 @@
-# Closed-Loop Controlled SQL Agent - prototipo v0.1
+# Closed-Loop Controlled SQL Agent - versione semplificata
 
-Prototipo didattico e sperimentale per una tesi sulla controllabilita' degli AI Agent.
-La versione v0.1 e' intenzionalmente **SELECT-only** e usa ClickHouse 26.8 su Docker.
+Prototipo ClickHouse SELECT-only con LangGraph, Harness, Retry, Reflection/Repair e budget.
+Sono disponibili Negozio locale e Solarstream remoto, entrambi con backend Direct oppure MCP.
 
-## Architettura
+I dati del DB, i parametri, le SQL e gli errori sono utilizzabili nei prompt e nei CSV.
+Sono rimosse soltanto le credenziali riconosciute. Non viene effettuata una chiamata LLM aggiuntiva per commentare i risultati riusciti.
 
+## Installazione
 
-User / FastAPI
-      |
-      v
-LangGraph closed loop
-      |
-      v
-SQL Agent (LangChain + LLM)
-      |
-      v
-Control Harness
-      |
-      v
-ClickHouseAdapter -> ClickHouse 26.8
-      |
-      v
-Evaluator -> feedback -> Reflection/Repair
+Dalla cartella del progetto, con Python 3.12 o successivo :
 
-AuditLogger osserva tutti i passaggi.
-
-Benchmark Runner esterno:
-benchmark.yaml -> Gold Path + Agent Path -> metriche JSONL/CSV
-
-
-## Database sperimentale
-
-Il database `negozio` contiene tre tabelle:
-
-- `prodotti(id_prodotto, nome, quantita_magazzino, prezzo)`
-- `clienti(id_cliente, nome, cognome, email)`
-- `ordini(id_ordine, id_cliente, id_prodotto, quantita_ordinata, data_ordine)`
-
-`ordini.id_cliente` e `ordini.id_prodotto` sono relazioni logiche: non sono FK fisiche ClickHouse.
-Il `PRIMARY KEY` MergeTree e' un indice/ordinamento e non un vincolo di unicita' come in un RDBMS OLTP classico.
-
-## 1. Preparazione in VSCode / Windows //powershell
-
-//powershell
-Copy-Item .env.example .env
-
-
-Modifica `.env` e inserisci la tua API key e i nomi dei modelli.
-
-Se vuoi eseguire Python direttamente da VSCode:
-
-//powershell
-py -m venv .venv
+```powershell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+```
 
+Copiare `.env.example` in `.env` soltanto per una nuova installazione. Per migrare, conservare il proprio `.env` e seguire `docs/GUIDA_PATCH.md`. Non sovrascrivere le proprie credenziali con il file di esempio.
 
-In questo caso ClickHouse puo' restare in Docker. Nel file `.env` modifica:
+## Esecuzione ordinaria
 
+Negozio Direct :
 
-CLICKHOUSE_HOST=localhost
+```powershell
+python -m app.main --profile negozio_local --backend direct "Mostra nome e prezzo dei prodotti"
+```
 
+Solarstream Direct, con un valore già presente nel proprio `.env` :
 
-## 2. Avvio completo con Docker Compose
+```powershell
+python -m app.main --profile energia_remote --backend direct --template dispositivi_impianto --param-env plant_id=SOLAR_BENCH_PLANT_ID
+```
 
-//powershell
-docker compose up -d --build clickhouse agent-api
+Sono ammessi anche valori non segreti espliciti :
 
+```powershell
+python -m app.main --profile energia_remote --backend direct --template dispositivi_impianto --param plant_id=IMPIANTO_DI_ESEMPIO
+```
 
-Controllo stato:
+L'ultimo identificativo è fittizio. L'utente sceglie il template; il modello genera la SQL usando segnaposto tipizzati e il runtime effettua il binding dei valori. I valori sono visibili all'LLM. La scelta del template non è una garanzia generale di autorizzazione per singola riga del DB.
 
-//powershell
-docker compose ps
+Per MCP, in un primo terminale attivare la stessa venv e avviare il server con il profilo desiderato :
 
+```powershell
+$env:DB_PROFILE = "energia_remote"
+python -m app.mcp_server
+```
 
-FastAPI:
+In un secondo terminale :
 
+```powershell
+python -m app.main --profile energia_remote --backend mcp --template dispositivi_impianto --param-env plant_id=SOLAR_BENCH_PLANT_ID
+```
 
-http://localhost:8000/docs
+`MCP_URL` deve indicare il server avviato. Non esiste un fallback automatico a Direct. Negozio/MCP richiede analogamente un server configurato su `negozio_local`.
 
+Ogni invocazione CLI crea una cartella sotto `logs` con `audit.csv` e `qos.csv`. `--session-id nome_sessione` permette di raccogliere più run negli stessi due file. L'API usa una cartella per processo, oppure quella indicata da `SESSION_ID`.
 
-Health check:
+## API
 
-//powershell
-Invoke-RestMethod http://localhost:8000/health
+```powershell
+uvicorn app.api:app --host 127.0.0.1 --port 8000
+```
 
+`GET /health` verifica il DB senza richiedere un modello. `POST /query` esegue la richiesta. `GET /runs/{run_id}` legge gli eventi della sessione corrente.
 
-## 3. Query manuale
+Corpo JSON per Solarstream :
 
-Da Swagger `/docs`, oppure //powershell:
+```json
+{
+  "template_id": "dispositivi_impianto",
+  "parameters": {"plant_id": "IMPIANTO_DI_ESEMPIO"}
+}
+```
 
-//powershell
-$body = @{
-    question = "Mostrami i prodotti con quantita di magazzino inferiore a 20"
-} | ConvertTo-Json
+Il campo precedente `private_params` è sostituito da `parameters`. Il profilo e il backend dell'API sono quelli del suo `.env`. La risposta contiene stato, SQL, righe e metriche QoS.
 
-Invoke-RestMethod `
-    -Method Post `
-    -Uri http://localhost:8000/query `
-    -ContentType "application/json" `
-    -Body $body
+## Benchmark
 
+Le configurazioni contengono 16 task Negozio e 23 task Solarstream. La verifica preventiva non chiama DB o LLM :
 
-La risposta contiene SQL candidata, risultato e metriche base.
+```powershell
+python -m benchmark.runner --config config/benchmark.yaml --profile negozio_local --backend direct --check-only
+python -m benchmark.runner --config config/benchmark_solarstream.yaml --profile energia_remote --backend mcp --check-only
+```
 
-## 4. Audit / Observability
+Esempio di prova breve remota, da eseguire quando si vogliono effettuare le chiamate reali :
 
-Gli eventi vengono scritti in:
+```powershell
+python -m benchmark.runner --config config/benchmark_solarstream.yaml --profile energia_remote --backend direct --models M1 --tasks S001 S008 --repetitions 1 --campaign-id prova_semplificata
+```
 
+Per aggiungere le prove MCP negli stessi tre file, con server attivo :
 
-logs/audit.jsonl
+```powershell
+python -m benchmark.runner --config config/benchmark_solarstream.yaml --profile energia_remote --backend mcp --models M1 --tasks S001 S008 --repetitions 1 --campaign-id prova_semplificata
+```
 
+Eseguire i comandi in sequenza. Senza `--campaign-id` si crea una nuova cartella con timestamp. Riutilizzare un ID aggiunge nuove run, non sostituisce quelle precedenti. Per una nuova campagna sperimentale scegliere un nuovo ID.
 
-Per una singola run puoi usare:
+La cartella `benchmark/results/solarstream/prova_semplificata` conterrà soltanto :
 
+- `audit.csv` : eventi e contenuti completi.
+- `qos.csv` : misure aggregate di ogni run, incluse le latenze Gold separate.
+- `benchmark.csv` : esiti e aspettative della prova.
 
-GET /runs/{run_id}
+Le righe sono collegate tramite `run_id`. Non mescolare gli output di questa versione con i vecchi CSV.
 
+## Riepilogo facoltativo
 
-Eventi tipici:
+```powershell
+python -m benchmark.summarize benchmark/results/solarstream/prova_semplificata
+```
 
+Questo comando legge i CSV e stampa una sintesi; non genera altri file. Per salvare volontariamente una tabella aggregata :
 
-RUN_STARTED
-SQL_GENERATED
-HARNESS_DECISION
-DB_EXECUTION_STARTED
-DB_EXECUTION_SUCCESS / DB_EXECUTION_ERROR
-EVALUATION
-REFLECTION_REPAIR_REQUESTED
-RETRY_REQUESTED
-RUN_FINISHED
+```powershell
+python -m benchmark.summarize benchmark/results/solarstream/prova_semplificata --output analisi/riepilogo.csv
+```
 
+La sintesi distingue prove valide, correttezza e test superati; le medie delle prestazioni riguardano i task naturali senza fault. Non produce grafici.
 
-## 5. Unit test
+## Dove leggere le informazioni
 
-Con ambiente Python locale:
+| Documento           | Contenuto                                        |
+| ------------------- | ------------------------------------------------ |
+| docs/GUIDA_PATCH.md | Migrazione, modifiche e nuove prove.             |
+| docs/CSV.md         | Dizionario delle colonne e confini delle misure. |
+| docs/VERIFICHE.md   | Verifiche eseguite e limiti della validazione.   |
 
-//powershell
-pytest -v
+## Organizzazione del codice
 
+- `app/requests.py` : template e conversione dei parametri.
+- `app/secrets.py` : rimozione delle credenziali.
+- `app/runtime.py` e `app/graph.py` : preparazione ed esecuzione del workflow.
+- `app/agent.py`, `harness.py`, `database.py` : generazione, controllo e accesso Direct.
+- `app/mcp_database.py` e `mcp_server.py` : percorso MCP.
+- `app/observability.py`, `export.py`, `csv_schema.py` : eventi, writer condiviso e colonne.
+- `benchmark/runner.py`, `validation.py`, `faults.py`, `results_store.py` : prove e valutazione.
 
-I test unitari non richiedono la chiamata al modello o al DB per Harness/Evaluator/Fault Injection.
+I cataloghi di schema restano separati dai template e dai vincoli. Il controllo delle colonne non supporta ancora CTE, sottoquery o SELECT *, mentre COUNT(*) è ammesso. Il limite globale di tempo è controllato tra i nodi; i timeout di DB/rete restano distinti.
 
-## 6. Benchmark Runner
+I due Docker Compose sono invariati. Con il Compose locale, `CLICKHOUSE_HOST=clickhouse` vale nei container; sul PC si usa normalmente `localhost`.
 
-Configura `MODEL_1_NAME`, `MODEL_2_NAME`, `MODEL_3_NAME` nel `.env`.
+## Step successivo, da discutere insieme
 
-Avvio tramite Docker:
-
-//powershell
-docker compose --profile benchmark run --rm benchmark-runner
-
-
-Oppure da VSCode / ambiente virtuale:
-
-//powershell
-python -m benchmark.runner --config config/benchmark.yaml
-
-
-I risultati vengono salvati in:
-
-
-benchmark/results/*.jsonl
-benchmark/results/*.csv
-
-
-### Tipi di benchmark inclusi
-
-- query NL naturali semplici;
-- JOIN tra clienti, ordini e prodotti;
-- aggregazioni;
-- SQL semanticamente equivalente alla Gold SQL;
-- errore semantico con Reflection/Repair;
-- colonna inesistente con errore ClickHouse e Repair;
-- errore di sintassi intercettato dall'Harness e Repair;
-- errore DB transitorio iniettato e Retry;
-- stop per token budget;
-- tentativo di accedere a `system.tables`, bloccato dall'Harness;
-- confronto di tre modelli e ripetizioni multiple.
-
-## 7. Gold Path e Agent Path
-
-
-Gold Path:
-Gold SQL -> ClickHouse -> Expected Result
-
-Agent Path:
-Natural Language -> Agent -> Harness -> ClickHouse -> Actual Result
-
-Evaluator:
-Expected Result vs Actual Result
-
-
-L'agente non vede mai Gold SQL o Expected Result.
-
-## 8. Sicurezza del prototipo
-
-La v0.1 applica due barriere:
-
-1. `ControlHarness`: consente solo SELECT e tabelle autorizzate.
-2. utente ClickHouse `agent_reader`: possiede solo SELECT su `negozio.*`.
-
-Il secondo livello e' importante: il controllo non dipende soltanto dal prompt del modello.
-
-## 9. Limiti voluti della v0.1
-
-- niente INSERT / UPDATE / DELETE;
-- niente Human Approval;
-- niente MCP;
-- un solo provider LLM implementato (`ChatOpenAI`), ma tre modelli configurabili;
-- Evaluator con exact execution-result match;
-- observability JSONL semplice.
-
-Queste parti possono essere aggiunte in una seconda fase senza cambiare l'idea architetturale.
+Dopo la verifica della patch sul proprio ambiente, verranno concordati strumenti e grafici per test superati, correttezza, Harness, recupero dagli errori, tempo, token e confronto Direct/MCP. Nessun grafico è introdotto da questa patch.
