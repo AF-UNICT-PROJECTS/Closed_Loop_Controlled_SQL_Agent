@@ -20,6 +20,51 @@ benchmark:
     provider: google
     name_env: MODEL_3_NAME
 
+  # Date inclusive; gli ID restano stringhe. giorno serve ai task giornalieri.
+  scenarios:
+    - id: A_giorno
+      params:
+        plant_id: "10477436"
+        device_id: "10477562"
+        dal: "2025-05-15"
+        al: "2025-05-15"
+        giorno: "2025-05-15"
+    - id: A_mese
+      params:
+        plant_id: "10477436"
+        device_id: "10477562"
+        dal: "2025-05-01"
+        al: "2025-05-31"
+        giorno: "2025-05-15"
+    - id: B_giorno
+      params:
+        plant_id: "10760592"
+        device_id: "10760599"
+        dal: "2025-05-15"
+        al: "2025-05-15"
+        giorno: "2025-05-15"
+    - id: B_mese
+      params:
+        plant_id: "10760592"
+        device_id: "10760599"
+        dal: "2025-05-01"
+        al: "2025-05-31"
+        giorno: "2025-05-15"
+    - id: C_giorno
+      params:
+        plant_id: "12853468"
+        device_id: "12854198"
+        dal: "2025-05-15"
+        al: "2025-05-15"
+        giorno: "2025-05-15"
+    - id: C_mese
+      params:
+        plant_id: "12853468"
+        device_id: "12854198"
+        dal: "2025-05-01"
+        al: "2025-05-31"
+        giorno: "2025-05-15"
+
 tasks:
 
 - id: S001
@@ -34,6 +79,7 @@ tasks:
   description: Elenco impianti
 
 - id: S002
+  use_scenarios: true
   category: template_filter
   template_id: bench_s002
   gold_sql: SELECT device_id, type, generator_power FROM solarstream.plant_devices WHERE plant_id = {plant_id:String}
@@ -47,6 +93,7 @@ tasks:
   description: Dispositivi filtrati per impianto
 
 - id: S003
+  use_scenarios: true
   category: time_filter
   template_id: bench_s003
   gold_sql: SELECT ts, set_type, metric, idx, value FROM solarstream.measurements_long WHERE plant_id = {plant_id:String}
@@ -64,6 +111,7 @@ tasks:
   description: Misure in un intervallo temporale
 
 - id: S004
+  use_scenarios: true
   category: daily_coverage
   template_id: bench_s004
   gold_sql: SELECT date, expected_points, actual_points, coverage_pct FROM solarstream.coverage_daily WHERE plant_id
@@ -80,6 +128,7 @@ tasks:
   description: Copertura giornaliera
 
 - id: S005
+  use_scenarios: true
   category: daily_efficiency
   template_id: bench_s005
   gold_sql: SELECT date, mean_inv_eff, mean_pac, mean_pdc FROM solarstream.efficiency_daily WHERE device_id = {device_id:String}
@@ -94,6 +143,7 @@ tasks:
   description: Efficienza giornaliera
 
 - id: S006
+  use_scenarios: true
   category: aggregation
   template_id: bench_s006
   gold_sql: SELECT metric, count(*) AS n FROM solarstream.measurements_long WHERE plant_id = {plant_id:String} AND
@@ -111,6 +161,7 @@ tasks:
   description: Aggregazione misure
 
 - id: S007
+  use_scenarios: true
   category: composite_join
   template_id: bench_s007
   gold_sql: SELECT d.device_id, d.type, s.set_name FROM solarstream.plant_devices AS d INNER JOIN solarstream.device_measurement_sets

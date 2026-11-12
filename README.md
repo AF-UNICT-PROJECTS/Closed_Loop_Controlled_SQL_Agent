@@ -146,3 +146,49 @@ I due Docker Compose sono invariati. Con il Compose locale, `CLICKHOUSE_HOST=cli
 ## Step successivo, da discutere insieme
 
 Dopo la verifica della patch sul proprio ambiente, verranno concordati strumenti e grafici per test superati, correttezza, Harness, recupero dagli errori, tempo, token e confronto Direct/MCP. Nessun grafico è introdotto da questa patch.
+
+## Benchmark con scenari
+
+La configurazione Solarstream include sei scenari (tre coppie impianto/dispositivo,
+ciascuna sul 15 maggio 2025 e sull'intero maggio 2025). Le date `dal` e `al` sono inclusive.
+La sezione `benchmark.scenarios` contiene `id` e `params`. Gli ID di impianto e dispositivo
+vanno scritti tra virgolette, perché i template richiedono stringhe.
+
+`use_scenarios: true` nei task S002-S007 ripete ciascun task per tutti gli scenari.
+Il runner usa solo i parametri richiesti dal template e sostituisce interamente
+`params`/`params_env` del task con quelli dello scenario. Non legge il `.env` per quei parametri.
+Gli stessi valori sono passati alla Gold e al workflow. La Gold non viene per questo mostrata all'LLM.
+Con `use_scenarios: false` o campo assente rimane il comportamento precedente,
+compresa la lettura di `SOLAR_BENCH_*`; `scenario_id` resta vuoto.
+
+S003 e S006 variano realmente intervallo giorno/mese. S002, S004, S005 e S007 ripetono
+per giorno/mese gli stessi parametri del rispettivo impianto: sono ripetizioni,
+non condizioni diverse né evidenze di scalabilità temporale. S003 restituisce al massimo
+100 righe; S006 aggrega le misure dell'intero intervallo. Il riepilogo distingue gli scenari,
+ma raggruppa più task: per confronti temporali usare lo stesso task (in particolare S006).
+
+I 23 task diventano 53 combinazioni task/scenario per modello, backend e ripetizione
+(6 task per 6 scenari, più 17 task ordinari). Con tutti i tre modelli: 159 run per backend.
+`--check-only` mostra i conteggi e valida i parametri degli scenari senza collegarsi al DB.
+Non verifica l'esistenza degli ID, i dati disponibili o l'esito reale della Gold.
+
+Prima prova, un solo task e modello, sei scenari:
+
+```powershell
+python -m benchmark.runner --config config/benchmark_solarstream.yaml --profile energia_remote --backend direct --models M1 --tasks S006 --repetitions 1 --check-only
+python -m benchmark.runner --config config/benchmark_solarstream.yaml --profile energia_remote --backend direct --models M1 --tasks S006 --repetitions 1 --campaign-id scenari_pilota
+```
+
+Per MCP, con server aggiornato attivo su energia_remote, ripetere il secondo comando
+con `--backend mcp` e lo stesso `--campaign-id`, dopo il completamento di Direct.
+Il riepilogo si ottiene con:
+
+```powershell
+python -m benchmark.summarize benchmark/results/solarstream/scenari_pilota
+```
+
+I tre file audit.csv, qos.csv e benchmark.csv includono ora `scenario_id`.
+Usare una NUOVA cartella di campagna: le vecchie intestazioni non sono compatibili con
+l'aggiunta di righe nuove. I vecchi CSV restano leggibili dal riepilogo, con scenario vuoto.
+CLI e API ordinarie non usano scenari; la nuova colonna resta vuota.
+Nessuna modifica a workflow, Harness, budget, timeout, credenziali, template o Docker Compose.

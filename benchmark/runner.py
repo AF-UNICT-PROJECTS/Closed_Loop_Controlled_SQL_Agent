@@ -12,6 +12,7 @@ from app.export import CSVOutput, VERSION, collection_dir
 from app.runtime import ControlledSQLRuntime
 from benchmark.faults import FaultInjectingDatabase, FaultInjectingSQLAgent
 from benchmark.results_store import benchmark_record
+from benchmark.scenarios import expand_scenarios
 from benchmark.validation import task_config, task_parameters, validate_benchmark
 
 
@@ -70,7 +71,7 @@ def run_one(base, bench, task, model, repetition, output):
     config = task_config(base, bench, task)
     model_name = os.environ[model["name_env"]]
     runtime = ControlledSQLRuntime(config, model["provider"], model_name, output=output)
-    trace = runtime.new_trace(model_id=model["id"], task_id=task["id"], repetition=repetition)
+    trace = runtime.new_trace(model_id=model["id"], task_id=task["id"], repetition=repetition, scenario_id=task.get("scenario_id", ""))
     trace.emit("RUN_STARTED", details_json={"version": VERSION, "config": config, "task": task})
     database = None
     gold_metrics, expected = {}, None
@@ -128,7 +129,7 @@ def run_one(base, bench, task, model, repetition, output):
     )
     output.append("benchmark", {**trace.identity, **record})
     print(
-        f"[{model['id']}] {task['id']} rep={repetition} {'PASS' if record['benchmark_passed'] else 'FAIL'} "
+        f"[{model['id']}] {task['id']} scenario={task.get('scenario_id') or '-'} rep={repetition} {'PASS' if record['benchmark_passed'] else 'FAIL'} "
         f"status={state['final_status']} correct={record['result_correct']}"
     )
     if state.get("error_message"):
@@ -151,10 +152,12 @@ def main():
         bench["models"] = [m for m in bench["models"] if m["id"] in args.models]
     if args.repetitions is not None:
         bench["repetitions"] = args.repetitions
+    task_count = len(spec["tasks"])
+    spec["tasks"] = expand_scenarios(base, spec)
     validate_benchmark(base, spec)
     if args.check_only:
         print(
-            f"Verifica locale OK : {len(spec['tasks'])} task; {base['db_profile']}; {base['db_backend']}. Nessuna chiamata DB/LLM."
+            f"Verifica locale OK : {task_count} task; {len(spec['tasks'])} combinazioni task/scenario; {len(spec['tasks']) * len(bench['models']) * bench['repetitions']} run previste; {base['db_profile']}; {base['db_backend']}. Nessuna chiamata DB/LLM."
         )
         return
     if any(

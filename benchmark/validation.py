@@ -31,7 +31,7 @@ def task_parameters(config, task, *, synthetic=False):
         return None
     registry = RequestRegistry(config)
     _, types = registry.definition(task.get("template_id"))
-    if synthetic:
+    if synthetic and not task.get("scenario_id"):
         values = {
             name: "2000-01-01" if kind == "Date" else "DEMO" if kind == "String" else 1
             for name, kind in types.items()
@@ -45,7 +45,7 @@ def validate_benchmark(base, spec):
     bench, tasks = spec["benchmark"], spec["tasks"]
     if bench.get("db_profile") and bench["db_profile"] != base["db_profile"]:
         raise ValueError("Dataset incompatibile con il profilo selezionato")
-    if not tasks or len({t["id"] for t in tasks}) != len(tasks) or int(bench["repetitions"]) < 1:
+    if not tasks or len({(t["id"], t.get("scenario_id", "")) for t in tasks}) != len(tasks) or int(bench["repetitions"]) < 1:
         raise ValueError("Task duplicati/assenti o ripetizioni non valide")
     if len({m["id"] for m in bench["models"]}) != len(bench["models"]) or not bench["models"]:
         raise ValueError("Modelli duplicati o assenti")

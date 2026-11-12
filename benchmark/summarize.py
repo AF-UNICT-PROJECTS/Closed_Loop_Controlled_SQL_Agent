@@ -6,6 +6,8 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean, median
 
+GROUP_KEYS = ("benchmark_name", "db_profile", "db_backend", "model_id", "model_name", "scenario_id")
+
 METRICS = (
     "total_elapsed_seconds",
     "total_tokens",
@@ -37,12 +39,12 @@ def summarize(directories):
                 raise ValueError("Run duplicata o priva di metriche QoS")
             seen.add(run_id)
             metric = qos[run_id]
-            for key in ("db_profile", "db_backend", "model_id", "model_name"):
-                if row[key] != metric[key]:
+            for key in ("db_profile", "db_backend", "model_id", "model_name", "scenario_id"):
+                if row.get(key, "") != metric.get(key, ""):
                     raise ValueError("Identità incoerente fra benchmark e QoS")
             groups[
                 tuple(
-                    row[k] for k in ("benchmark_name", "db_profile", "db_backend", "model_id", "model_name")
+                    row.get(k, "") for k in GROUP_KEYS
                 )
             ].append((row, metric))
     result = []
@@ -55,7 +57,7 @@ def summarize(directories):
             for r, q in pairs
             if not r["fault_type"] and r["expected_control"] == "execute" and q["metrics_complete"] == "true"
         ]
-        out = dict(zip(("benchmark_name", "db_profile", "db_backend", "model_id", "model_name"), key))
+        out = dict(zip(GROUP_KEYS, key))
         out.update(
             runs=len(rows),
             valid_runs=len(valid),
@@ -102,7 +104,7 @@ def main():
     for row in rows:
         pct = f"{100*row['pass_rate']:.1f}%" if row["pass_rate"] is not None else "non disponibile"
         print(
-            f"{row['db_profile']} / {row['db_backend']} / {row['model_id']} : {row['valid_runs']} prove valide; PASS {pct}"
+            f"{row['db_profile']} / {row['db_backend']} / {row['model_id']} / scenario={row['scenario_id'] or '-'} : {row['valid_runs']} prove valide; PASS {pct}"
         )
     if args.output and rows:
         path = Path(args.output)

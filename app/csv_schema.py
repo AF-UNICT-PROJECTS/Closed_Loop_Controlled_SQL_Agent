@@ -1,6 +1,7 @@
 """Colonne stabili dei tre CSV. Descrizioni usate anche nella documentazione."""
 
 COMMON = {
+    "scenario_id": "Scenario del benchmark; vuoto per task ordinari e produzione.",
     "campaign_id": "Identifica la campagna o sessione di raccolta.",
     "run_id": "Identifica una singola esecuzione, anche se termina con errore.",
     "task_id": "Task del benchmark; vuoto nell'uso ordinario.",
