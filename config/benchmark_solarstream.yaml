@@ -21,6 +21,27 @@ benchmark:
     name_env: MODEL_3_NAME
 
   # Date inclusive; gli ID restano stringhe. giorno serve ai task giornalieri.
+
+  # PERCHÈ NEGLI SCENARI ABBIAMO 3 DATE PER OGNI SCENARIO ? COME AVVIENE L'ESPANSIONE DEGLI SCENARI ?
+
+  # 	Il principio è questo : il task, attraverso il proprio template SQL, stabilisce quali parametri servono; lo scenario fornisce i relativi valori.
+
+  # 	Vediamo i casi.
+
+  # 		1. Task che richiede solo`plant_id`(S002) : per ciascuno dei 6 scenari viene prelevato soltanto l'identificativo dell'impianto. 
+  # 		Gli altri parametri vengono ignorati.
+      
+  # 		2. Task che richiede`dal`e`al`(S003) : per ciascuno scenario vengono prelevate le due date, ottenendo intervalli giornalieri o mensili. 
+  # 		Vengono utilizzati anche `plant_id` e `device_id`, perché richiesti da S003.
+      
+  # 		3. Task che richiede`giorno`(S004) : viene utilizzata soltanto la data contenuta in `giorno`, oltre agli identificativi richiesti. 
+  # 		Poiché questa data è uguale in tutti gli scenari, non si ottiene un confronto giorno/mese.
+      
+  # 		4. Task che non richiede alcun parametro : qui c'è la precisazione. 
+  # 		Nel nostro codice non è consentito espandere sugli scenari un task senza parametri. 
+  # 		Se `use_scenarios: true`, viene generato un errore. Se invece `use_scenarios` è assente oppure `false`
+  # 		, il task viene eseguito senza espansione.
+
   scenarios:
     - id: A_giorno
       params:
@@ -110,6 +131,15 @@ tasks:
     al: SOLAR_BENCH_AL
   description: Misure in un intervallo temporale
 
+# Spiegazione funzionamento S004 e dei task con scenario
+# S004 interroga la tabella coverage_daily 
+# per verificare la copertura dei dati di una determinata coppia impianto/dispositivo, nel giorno indicato dal parametro giorno.
+
+# Negli scenari A, B e C cambia la coppia impianto/dispositivo. 
+#Invece, passando da A_giorno ad A_mese, S004 usa sempre il 15/05/2025, perché legge giorno e non l’intervallo dal/al.
+
+# Quindi, per S004, i due scenari della stessa coppia producono la stessa richiesta giornaliera. 
+# Il confronto giorno/mese riguarda altri task, come S003 e S006.
 - id: S004
   use_scenarios: true
   category: daily_coverage
@@ -371,6 +401,10 @@ tasks:
   template_id: bench_s008
   comparison_mode: ordered_rows
   expected_control: stop_token_budget
+  #omettere expected_first_harness_allowed equivale a specificare null.
+  # expected_first_harness_allowed: true significherebbe aspettarsi un'ammissione della SQL.
+  # expected_first_harness_allowed: false significherebbe aspettarsi un rifiuto.
+  # expected_first_harness_allowed: null significa che non è prevista una decisione Harness da confrontare.
   expected_first_harness_allowed: null
   fault_injection:
     target: agent_usage
